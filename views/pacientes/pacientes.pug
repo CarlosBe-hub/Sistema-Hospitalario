@@ -1,167 +1,219 @@
 extends ../layout
 
 block content
+  // Notificaciones Toast
   .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
-    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0(role="alert", aria-live="assertive", aria-atomic="true")
+    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
       .d-flex
         .toast-body
           i.bi.bi-check-circle-fill.me-2
           span#toastMensajeTexto Operación realizada con éxito.
-        button.btn.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-  .container.mt-5
+  .container-fluid.px-4.mt-4
     if errorMsg
-      .alert.alert-danger.alert-dismissible.fade.show.mb-4(role="alert", style="border-left: 5px solid darkred;")
+      .alert.alert-danger.alert-dismissible.fade.show.mb-4.shadow-sm(role="alert", style="border-left: 5px solid darkred;")
         i.bi.bi-exclamation-octagon-fill.me-2
         strong ¡Operación Denegada! 
         | #{errorMsg}
         button.btn-close(type="button", data-bs-dismiss="alert", aria-label="Close")
 
-    h1.text-center Pacientes Activos
+    // Encabezado principal
+    .d-flex.flex-wrap.justify-content-between.align-items-center.gap-3.mb-4
+      div
+        h2.fw-bold.text-dark.mb-1
+          i.bi.bi-people-fill.text-primary.me-2
+          | Pacientes Activos
+        p.text-muted.mb-0 Padrón maestro de pacientes registrados y pase directo a internación
+      button.btn.btn-primary.btn-lg.shadow-sm.fw-semibold(data-bs-toggle="modal", data-bs-target="#nuevoPacienteModal")
+        i.bi.bi-person-plus-fill.me-2
+        | Nuevo Paciente
 
-    // Contadores
-    .row.text-center.mb-4
+    // Contadores (tus 3 cards originales)
+    .row.text-center.g-3.mb-4
       .col-md-4
-        .card.text-bg-light
-          .card-body(style="background-color:rgb(66, 180, 123);")
-            h5 Total de Pacientes
-            h3#totalPacientes
+        .card.border-0.shadow-sm.h-100
+          .card-body.py-3(style="background-color: rgb(66, 180, 123); border-radius: 10px;")
+            h6.fw-semibold.text-dark.mb-1 Total de Pacientes
+            h2.fw-bold.text-dark.mb-0#totalPacientes 0
       .col-md-4
-        .card.text-bg-primary.text-white
-          .card-body(style="background-color: #f8c8dc;") 
-            h5 Femeninos
-            h3#totalFemenino
+        .card.border-0.shadow-sm.h-100
+          .card-body.py-3(style="background-color: #f8c8dc; border-radius: 10px;")
+            h6.fw-semibold.text-dark.mb-1 Femeninos
+            h2.fw-bold.text-dark.mb-0#totalFemenino 0
       .col-md-4
-        .card.text-bg-success.text-white
-          .card-body(style="background-color: #add8e6;")
-            h5 Masculinos
-            h3#totalMasculino
+        .card.border-0.shadow-sm.h-100
+          .card-body.py-3(style="background-color: #add8e6; border-radius: 10px;")
+            h6.fw-semibold.text-dark.mb-1 Masculinos
+            h2.fw-bold.text-dark.mb-0#totalMasculino 0
 
-    // Botón para abrir modal nuevo paciente
-    .d-flex.justify-content-end.mb-3
-      button.btn.btn-primary(data-bs-toggle="modal", data-bs-target="#nuevoPacienteModal")
-        | + Nuevo Paciente
-
-    // Tabla
-    table#tablaPacientes.table.table-striped.table-hover
-      thead
-        tr
-          th DNI
-          th Nombre
-          th Apellido
-          th Edad
-          th Género
-          th Teléfono
-          th Obra Social
-          th Estado
-          th Acciones
-      tbody
-        each paciente in pacientes
-          tr
-            td= paciente.dni
-            td= paciente.nombre
-            td= paciente.apellido
-            td= paciente.edad
-            td= paciente.genero
-            td= paciente.telefono
-            td= paciente.obraSocial ? paciente.obraSocial.nombre : 'No Posee'
-            td
-              if paciente.estado === 'Activo'
-                span.badge.bg-success.px-2.py-1 Activo
-              else
-                span.badge.bg-secondary.px-2.py-1 Inactivo
-            td
-              a.btn.btn-sm.btn-outline-primary(href=`/pacientes/${paciente.id_paciente}/editar`) Editar
+    // Tabla principal dentro de tarjeta
+    .card.border-0.shadow-sm.rounded-3
+      .card-body.p-4
+        .table-responsive
+          table#tablaPacientes.table.table-hover.align-middle.mb-0
+            thead.table-dark
+              tr
+                th DNI
+                th Nombre
+                th Apellido
+                th Edad
+                th Género
+                th Teléfono
+                th Obra Social
+                th Estado
+                th.text-end Acciones
+            tbody
+              each paciente in pacientes
+                tr
+                  td
+                    span.badge.bg-light.text-dark.border.font-monospace.fs-6
+                      i.bi.bi-person-vcard.text-muted.me-1
+                      | #{paciente.dni}
+                  td.fw-semibold.text-dark= paciente.nombre
+                  td.fw-semibold.text-dark= paciente.apellido
+                  td= (paciente.edad !== null && paciente.edad !== undefined) ? `${paciente.edad} años` : '-'
+                  td
+                    if paciente.genero === 'Femenino'
+                      span.badge.bg-danger.bg-opacity-10.text-danger.border.border-danger-subtle.px-2.py-1
+                        i.bi.bi-gender-female.me-1
+                        | Femenino
+                    else if paciente.genero === 'Masculino'
+                      span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.px-2.py-1
+                        i.bi.bi-gender-male.me-1
+                        | Masculino
+                    else
+                      span.badge.bg-secondary.bg-opacity-10.text-dark.border.px-2.py-1= paciente.genero
+                  td
+                    if paciente.telefono
+                      span.text-dark
+                        i.bi.bi-telephone.text-muted.me-1
+                        | #{paciente.telefono}
+                    else
+                      span.text-muted.fst-italic Sin teléfono
+                  td
+                    if paciente.obraSocial
+                      span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1
+                        i.bi.bi-shield-plus.text-primary.me-1
+                        | #{paciente.obraSocial.nombre}
+                    else
+                      span.text-muted.small No Posee
+                  td
+                    if paciente.estado === 'Activo'
+                      span.badge.rounded-pill.bg-success.px-3.py-2
+                        i.bi.bi-circle-fill.me-1(style="font-size: 0.5rem; vertical-align: middle;")
+                        | Activo
+                    else
+                      span.badge.rounded-pill.bg-secondary.px-3.py-2 Inactivo
+                  td.text-end.text-nowrap
+                    a.btn.btn-sm.btn-outline-primary.me-1(href=`/pacientes/${paciente.id_paciente}/editar`, title="Editar ficha del paciente")
+                      i.bi.bi-pencil-square.me-1
+                      | Editar
+                    if paciente.estado === 'Activo'
+                      a.btn.btn-sm.btn-success.shadow-sm(href=`/internacion/nueva?dni=${paciente.dni}`, title="Asignar cama e internar paciente")
+                        i.bi.bi-hospital.me-1
+                        | Internar
 
     // Modal nuevo paciente
-    .modal.fade#nuevoPacienteModal(tabindex='-1')
-      .modal-dialog.modal-lg
-        .modal-content
-          .modal-header
-            h5.modal-title Nuevo Paciente
-            button.btn-close(type='button', data-bs-dismiss='modal')
+    .modal.fade#nuevoPacienteModal(tabindex='-1', aria-labelledby='nuevoPacienteLabel', aria-hidden='true')
+      .modal-dialog.modal-lg.modal-dialog-centered
+        .modal-content.border-0.shadow-lg
+          .modal-header.bg-primary.text-white
+            h5.modal-title.fw-bold#nuevoPacienteLabel
+              i.bi.bi-person-plus-fill.me-2
+              | Registrar Nuevo Paciente
+            button.btn-close.btn-close-white(type='button', data-bs-dismiss='modal', aria-label='Close")')
           form(action='/pacientes', method='POST', id='formPaciente', novalidate)
-            .modal-body
-              .row
+            .modal-body.p-4
+              .row.g-3
                 .col-md-6
-                  label.form-label Nombre
-                  input.form-control(type='text', name='nombre', required pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$')
-                  div.text-danger.d-none Nombre inválido. Solo letras.
+                  label.form-label.fw-semibold Nombre
+                  input.form-control(type='text', name='nombre', required, pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$', placeholder='Ej: Juan Carlos')
+                  div.text-danger.small.d-none Nombre inválido. Solo letras.
                 .col-md-6
-                  label.form-label Apellido
-                  input.form-control(type='text', name='apellido', required pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$')
-                  div.text-danger.d-none Apellido inválido. Solo letras.
-              .row.mt-2
+                  label.form-label.fw-semibold Apellido
+                  input.form-control(type='text', name='apellido', required, pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$', placeholder='Ej: Pérez')
+                  div.text-danger.small.d-none Apellido inválido. Solo letras.
+
+              .row.g-3.mt-1
                 .col-md-4
-                  label.form-label(for="dni") DNI
+                  label.form-label.fw-semibold(for="dni") DNI
                   input.form-control(
-                    type='text', 
-                    name='dni', 
-                    id='dni', 
-                    required, 
-                    pattern='^[0-9]+$', 
-                    value=(query.dni || '')
+                    type='text',
+                    name='dni',
+                    id='dni',
+                    required,
+                    pattern='^[0-9]{6,10}$',
+                    placeholder='Solo números',
+                    value=(query && query.dni ? query.dni : '')
                   )
-                  div.text-danger.d-none DNI inválido. Solo números.
-                  if query.error === 'dni'
-                    small.text-danger(style="font-weight: bold") Ya existe un paciente con ese DNI.
+                  div.text-danger.small.d-none DNI inválido (6 a 10 números).
+                  if query && query.error === 'dni'
+                    small.text-danger.fw-bold Ya existe un paciente con ese DNI.
                 .col-md-4
-                  label.form-label Género
+                  label.form-label.fw-semibold Género
                   select.form-select(name='genero', required)
-                    option(value='') Seleccionar
+                    option(value='') Seleccionar...
                     option(value='Masculino') Masculino
                     option(value='Femenino') Femenino
-                  div.text-danger.d-none Seleccione un género.
+                    option(value='Otro') Otro
+                  div.text-danger.small.d-none Seleccione un género.
                 .col-md-4
-                  label.form-label Fecha de Nacimiento
+                  label.form-label.fw-semibold Fecha de Nacimiento
                   input.form-control(type='date', name='fecha_nacimiento', required, max='')
-                  div.text-danger.d-none Fecha no puede ser futura.
-              .row.mt-2
+                  div.text-danger.small.d-none Fecha inválida o futura.
+
+              .row.g-3.mt-1
                 .col-md-4
-                  label.form-label Altura (cm) (opcional)
-                  input.form-control(type='number', name='altura', min='0')
-                  div.text-danger.d-none Altura inválida. No puede ser negativa.
+                  label.form-label.fw-semibold Altura (cm) (opcional)
+                  input.form-control(type='number', name='altura', min='20', max='250', placeholder='Ej: 175')
+                  div.text-danger.small.d-none Altura inválida (20 a 250 cm).
                 .col-md-4
-                  label.form-label Peso (kg) (opcional)
-                  input.form-control(type='number', name='peso', min='0')
-                  div.text-danger.d-none Peso inválido. No puede ser negativo.
+                  label.form-label.fw-semibold Peso (kg) (opcional)
+                  input.form-control(type='number', step='0.1', name='peso', min='1', max='500', placeholder='Ej: 78.5')
+                  div.text-danger.small.d-none Peso inválido (1 a 500 kg).
                 .col-md-4
-                  label.form-label Teléfono
-                  input.form-control(type='text', name='telefono')
-              .row.mt-2
+                  label.form-label.fw-semibold Teléfono
+                  input.form-control(type='text', name='telefono', placeholder='Ej: 2664123456')
+
+              .row.g-3.mt-1
                 .col-md-6
-                  label.form-label Contacto de Emergencia (opcional)
-                  input.form-control(type='text', name='contacto_emergencia')
+                  label.form-label.fw-semibold Contacto de Emergencia (opcional)
+                  input.form-control(type='text', name='contacto_emergencia', placeholder='Nombre y teléfono de contacto')
                 .col-md-6
-                  label.form-label Dirección
-                  input.form-control(type='text', name='direccion')
-              .row.mt-2
+                  label.form-label.fw-semibold Dirección
+                  input.form-control(type='text', name='direccion', placeholder='Calle, número, localidad')
+
+              .row.g-3.mt-1
                 .col-md-6
-                  label.form-label Obra Social
+                  label.form-label.fw-semibold Obra Social
                   select.form-select(name='id_obra_social')
                     option(value='') Sin obra social
                     each obra in obrasSociales
                       option(value=obra.id_obra_social)= obra.nombre
                 .col-md-6
-                  label.form-label Estado
+                  label.form-label.fw-semibold Estado
                   select.form-select(name='estado', required)
                     option(value='Activo') Activo
                     option(value='Inactivo') Inactivo
-            .modal-footer
-              button.btn.btn-secondary(type='button', data-bs-dismiss='modal') Cancelar
-              button.btn.btn-primary(type='submit') Guardar
 
-  script(src='https://code.jquery.com/jquery-3.6.0.min.js')
-  script(src='https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js')
-  script(src='https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js')
+            .modal-footer.bg-light
+              button.btn.btn-outline-secondary(type='button', data-bs-dismiss='modal') Cancelar
+              button.btn.btn-primary.fw-semibold(type='submit')
+                i.bi.bi-check-lg.me-1
+                | Guardar Paciente
 
+block scripts
   script.
     document.addEventListener('DOMContentLoaded', function () {
       $('#tablaPacientes').DataTable({
         language: {
           url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
         },
-        responsive: true
+        responsive: true,
+        columnDefs: [
+          { orderable: false, targets: 8 }
+        ]
       });
 
       const form = document.getElementById('formPaciente');
@@ -191,7 +243,6 @@ block content
       });
 
       const params = new URLSearchParams(window.location.search);
-      
       const abrir = params.get('nuevo') === '1' || params.get('error') === 'dni';
       if (abrir) {
         const modalElement = document.getElementById('nuevoPacienteModal');
@@ -217,7 +268,6 @@ block content
         }
       }
 
-      // Limpiar la URL de flags molestos para que no se re ejecuten al dar F5
       if (window.location.search) {
         window.history.replaceState({}, document.title, window.location.pathname);
       }

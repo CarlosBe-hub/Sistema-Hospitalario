@@ -1,145 +1,233 @@
 extends ../layout
 
 block content
+  // Notificaciones Toast
   .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
-    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0(role="alert", aria-live="assertive", aria-atomic="true")
+    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
       .d-flex
         .toast-body
           i.bi.bi-check-circle-fill.me-2
           span#toastMensajeTexto Operación realizada con éxito.
-        button.btn.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-    #toastError.toast.align-items-center.text-white.bg-danger.border-0(role="alert", aria-live="assertive", aria-atomic="true")
+    #toastError.toast.align-items-center.text-white.bg-danger.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
       .d-flex
         .toast-body
           i.bi.bi-exclamation-octagon-fill.me-2
           span#toastErrorTexto Ocurrió un error inesperado.
-        button.btn.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-  .container.mt-4
-    h1 Admisiones
+  - const totalAdmisiones = admisiones ? admisiones.length : 0
+  - const totalActivas = admisiones ? admisiones.filter(a => a.estado === 'activo').length : 0
+  - const totalCanceladas = admisiones ? admisiones.filter(a => a.estado !== 'activo').length : 0
 
-    button.btn.btn-primary.mb-3(data-bs-toggle="modal", data-bs-target="#modalAdmision") + Nueva Admisión
+  .container-fluid.px-4.mt-4
+    // Encabezado principal
+    .d-flex.flex-wrap.justify-content-between.align-items-center.gap-3.mb-4
+      div
+        h2.fw-bold.text-dark.mb-1
+          i.bi.bi-journal-medical.text-primary.me-2
+          | Gestión de Admisiones
+        p.text-muted.mb-0 Registro de ingresos administrativos y derivación a internación hospitalaria
+      button.btn.btn-primary.btn-lg.shadow-sm.fw-semibold(data-bs-toggle="modal", data-bs-target="#modalAdmision")
+        i.bi.bi-plus-circle-fill.me-2
+        | Nueva Admisión
 
-    table#tablaAdmisiones.table.table-hover
-      thead
-        tr
-          th ID
-          th Paciente
-          th Fecha
-          th Motivo de Admisión
-          th Estado
-          th Acciones
-      tbody
-        each admision in admisiones
-          tr
-            td= admision.id_admision
-            td= admision.paciente.nombre + ' ' + admision.paciente.apellido
-            td= admision.fecha_admision
-            td= admision.motivo_admision ? admision.motivo_admision.descripcion : 'Sin motivo'
-            td
-              if admision.estado === 'activo'
-                span.badge.bg-success activo
-              else
-                span.badge.bg-secondary cancelado
-            td
-              button.btn.btn-sm.btn-warning.me-2(
-                type="button",
-                data-bs-toggle="modal",
-                data-bs-target="#modalEditarAdmision",
-                data-id=admision.id_admision,
-                data-paciente=admision.id_paciente,
-                data-fecha=admision.fecha_admision,
-                data-motivo=admision.id_motivo,
-                data-estado=admision.estado
-              ) Editar
-              if admision.estado == 'activo'
-                button.btn.btn-sm.btn-danger(
-                  type="button",
-                  onclick=`cancelarAdmisionDirecto(${admision.id_admision})`
-                ) Cancelar
+    // Tarjetas de resumen rápido
+    .row.g-3.mb-4
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-primary.bg-opacity-10.text-primary.rounded-3.p-3.me-3
+              i.bi.bi-folder2-open.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Total Registradas
+              .fs-4.fw-bold.text-dark= totalAdmisiones
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-success.bg-opacity-10.text-success.rounded-3.p-3.me-3
+              i.bi.bi-check2-circle.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Admisiones Activas
+              .fs-4.fw-bold.text-success= totalActivas
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-secondary.bg-opacity-10.text-secondary.rounded-3.p-3.me-3
+              i.bi.bi-x-circle.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Canceladas
+              .fs-4.fw-bold.text-secondary= totalCanceladas
+
+    // Tabla principal dentro de tarjeta
+    .card.border-0.shadow-sm.rounded-3
+      .card-body.p-4
+        .table-responsive
+          table#tablaAdmisiones.table.table-hover.align-middle.mb-0
+            thead.table-dark
+              tr
+                th DNI
+                th Paciente
+                th Fecha y Hora
+                th Motivo de Admisión
+                th Estado
+                th.text-end Acciones
+            tbody
+              each admision in admisiones
+                - const esUrgencia = admision.motivo_admision && admision.motivo_admision.descripcion.toLowerCase().includes('urgencia')
+                - const timestampOrden = admision.fecha_admision ? new Date(admision.fecha_admision).getTime() : 0
+                tr
+                  td
+                    span.badge.bg-light.text-dark.border.font-monospace.fs-6
+                      i.bi.bi-person-vcard.text-muted.me-1
+                      | #{admision.paciente ? admision.paciente.dni : 'Sin DNI'}
+                  td.fw-semibold.text-dark
+                    | #{admision.paciente ? admision.paciente.nombre + ' ' + admision.paciente.apellido : 'Paciente no disponible'}
+                  td(data-order=timestampOrden)= admision.fecha_admision
+                  td
+                    if admision.motivo_admision
+                      if esUrgencia
+                        span.badge.bg-danger.bg-opacity-10.text-danger.border.border-danger-subtle.px-2.py-1
+                          i.bi.bi-exclamation-triangle-fill.me-1
+                          | #{admision.motivo_admision.descripcion}
+                      else
+                        span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1
+                          i.bi.bi-clipboard2-check.text-primary.me-1
+                          | #{admision.motivo_admision.descripcion}
+                    else
+                      span.text-muted.fst-italic Sin motivo
+                  td
+                    if admision.estado === 'activo'
+                      span.badge.rounded-pill.bg-success.px-3.py-2
+                        i.bi.bi-circle-fill.me-1(style="font-size: 0.5rem; vertical-align: middle;")
+                        | Activa
+                    else
+                      span.badge.rounded-pill.bg-secondary.px-3.py-2
+                        i.bi.bi-x-circle.me-1
+                        | Cancelada
+                  td.text-end.text-nowrap
+                    if admision.estado === 'activo' && admision.paciente
+                      a.btn.btn-sm.btn-success.me-1.shadow-sm(href=`/internacion/nueva?dni=${admision.paciente.dni}`, title="Asignar cama e internar paciente")
+                        i.bi.bi-hospital.me-1
+                        | Internar
+                    button.btn.btn-sm.btn-outline-warning.text-dark.me-1(
+                      type="button",
+                      data-bs-toggle="modal",
+                      data-bs-target="#modalEditarAdmision",
+                      data-id=admision.id_admision,
+                      data-paciente=admision.id_paciente,
+                      data-fecha=admision.fecha_admision,
+                      data-motivo=admision.id_motivo,
+                      data-estado=admision.estado,
+                      title="Editar datos de la admisión"
+                    )
+                      i.bi.bi-pencil-square.me-1
+                      | Editar
+                    if admision.estado === 'activo'
+                      button.btn.btn-sm.btn-outline-danger(
+                        type="button",
+                        onclick=`cancelarAdmisionDirecto(${admision.id_admision})`,
+                        title="Cancelar admisión"
+                      )
+                        i.bi.bi-trash3.me-1
+                        | Cancelar
 
   // Modal Nueva Admisión
   .modal.fade#modalAdmision(tabindex="-1", aria-labelledby="modalAdmisionLabel", aria-hidden="true")
-    .modal-dialog
-      .modal-content
-        .modal-header
-          h5.modal-title#modalAdmisionLabel Registrar Nueva Admisión
-          button.btn-close(type="button", data-bs-dismiss="modal", aria-label="Close")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        .modal-header.bg-primary.text-white
+          h5.modal-title.fw-bold#modalAdmisionLabel
+            i.bi.bi-journal-plus.me-2
+            | Registrar Nueva Admisión
+          button.btn-close.btn-close-white(type="button", data-bs-dismiss="modal", aria-label="Close")
         form#formNuevaAdmision
-          .modal-body
+          .modal-body.p-4
             .mb-3
-              label.form-label Paciente
+              label.form-label.fw-semibold(for="id_paciente")
+                i.bi.bi-person-fill.text-primary.me-1
+                | Paciente
               select.form-select#id_paciente(name="id_paciente", required)
                 option(value="") Seleccione un paciente...
                 each paciente in pacientes
                   option(value=paciente.id_paciente)= paciente.nombre + ' ' + paciente.apellido + ' (DNI: ' + paciente.dni + ')'
               small.text-danger#err_paciente
             .mb-3
-              label.form-label Fecha de Admisión
+              label.form-label.fw-semibold(for="fecha_admision")
+                i.bi.bi-calendar-event.text-primary.me-1
+                | Fecha de Admisión
               input.form-control#fecha_admision(type="date", name="fecha_admision", required)
               small.text-danger#err_fecha
             .mb-3
-              label.form-label Motivo
+              label.form-label.fw-semibold(for="id_motivo")
+                i.bi.bi-card-text.text-primary.me-1
+                | Motivo de Ingreso
               select.form-select#id_motivo(name="id_motivo", required)
                 option(value="") Seleccione un motivo...
                 each motivo in motivos
                   option(value=motivo.id_motivo)= motivo.descripcion
               small.text-danger#err_motivo
-          .modal-footer
-            button.btn.btn-secondary(type="button", data-bs-dismiss="modal") Cerrar
-            button.btn.btn-primary(type="submit") Guardar Admisión
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cerrar
+            button.btn.btn-primary.fw-semibold(type="submit")
+              i.bi.bi-check-lg.me-1
+              | Guardar Admisión
 
   // Modal Editar Admisión
   .modal.fade#modalEditarAdmision(tabindex="-1", aria-labelledby="modalEditarAdmisionLabel", aria-hidden="true")
-    .modal-dialog
-      .modal-content
-        .modal-header
-          h5.modal-title#modalEditarAdmisionLabel Editar Admisión
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        .modal-header.bg-warning.text-dark
+          h5.modal-title.fw-bold#modalEditarAdmisionLabel
+            i.bi.bi-pencil-square.me-2
+            | Editar Admisión
           button.btn-close(type="button", data-bs-dismiss="modal", aria-label="Close")
         form#formEditarAdmision
           input(type="hidden")#edit_id_admision
           input(type="hidden")#edit_id_paciente
-          .modal-body
+          .modal-body.p-4
             .mb-3
-              label.form-label Fecha de Admisión
+              label.form-label.fw-semibold(for="edit_fecha_admision")
+                i.bi.bi-calendar-event.me-1
+                | Fecha de Admisión
               input.form-control#edit_fecha_admision(type="date", name="fecha_admision", required)
               small.text-danger#err_edit_fecha
             .mb-3
-              label.form-label Motivo
+              label.form-label.fw-semibold(for="edit_id_motivo")
+                i.bi.bi-card-text.me-1
+                | Motivo de Ingreso
               select.form-select#edit_id_motivo(name="id_motivo", required)
                 option(value="") Seleccione un motivo...
                 each motivo in motivos
                   option(value=motivo.id_motivo)= motivo.descripcion
               small.text-danger#err_edit_tipo
             .mb-3
-              label.form-label Estado
+              label.form-label.fw-semibold(for="edit_estado")
+                i.bi.bi-toggle-on.me-1
+                | Estado
               select.form-select#edit_estado(name="estado", required)
-                option(value="activo") activo
-                option(value="cancelado") cancelado
+                option(value="activo") Activa
+                option(value="cancelado") Cancelada
               small.text-danger#err_edit_estado
-          .modal-footer
-            button.btn.btn-secondary(type="button", data-bs-dismiss="modal") Cerrar
-            button.btn.btn-primary(type="submit") Actualizar Cambios
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cerrar
+            button.btn.btn-warning.fw-semibold(type="submit")
+              i.bi.bi-save.me-1
+              | Actualizar Cambios
 
-  script(src="https://code.jquery.com/jquery-3.6.0.min.js")
-  script(src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js")
-  link(rel="stylesheet", href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css")
-
+block scripts
   script.
     $(document).ready(function () {
-      // 1. Inicializar DataTables con idioma español
-      $('#tablaAdmisiones').DataTable({
-        language: {
-          url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
-        },
-        order: [[0, "desc"]]
-      });
+      // Limitar fecha máxima al día actual en los selectores de fecha
+      const hoyISO = new Date().toISOString().split('T')[0];
+      $('#fecha_admision').attr('max', hoyISO).val(hoyISO);
+      $('#edit_fecha_admision').attr('max', hoyISO);
 
       function formatearFechaArgentina(fechaStr) {
         if (!fechaStr) return '';
         const fecha = new Date(fechaStr);
-        if (isNaN(fecha.getTime())) return fechaStr; 
+        if (isNaN(fecha.getTime())) return fechaStr;
 
         return fecha.toLocaleString('es-AR', {
           day: '2-digit',
@@ -151,26 +239,39 @@ block content
         });
       }
 
+      // Formatear fechas antes de inicializar DataTables
       $('#tablaAdmisiones tbody tr').each(function () {
-        const $celdaFecha = $(this).find('td').eq(2); 
+        const $celdaFecha = $(this).find('td').eq(2);
         const fechaTexto = $celdaFecha.text().trim();
         if (fechaTexto) {
-          const fechaFormateada = formatearFechaArgentina(fechaTexto);
-          $celdaFecha.text(fechaFormateada);
+          $celdaFecha.text(formatearFechaArgentina(fechaTexto));
         }
       });
 
-      // Rellenar campos en el modal de edición al abrirlo
+      $('#tablaAdmisiones').DataTable({
+        language: {
+          url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+        },
+        order: [[2, "desc"]],
+        columnDefs: [
+          { orderable: false, targets: 5 }
+        ]
+      });
+
       $('#modalEditarAdmision').on('show.bs.modal', function (event) {
         const button = $(event.relatedTarget);
+        const fechaRaw = button.data('fecha');
+        const fechaISO = fechaRaw && !isNaN(new Date(fechaRaw).getTime())
+          ? new Date(fechaRaw).toISOString().split('T')[0]
+          : '';
+
         $('#edit_id_admision').val(button.data('id'));
         $('#edit_id_paciente').val(button.data('paciente'));
-        $('#edit_fecha_admision').val(button.data('fecha'));
+        $('#edit_fecha_admision').val(fechaISO);
         $('#edit_id_motivo').val(button.data('motivo'));
         $('#edit_estado').val(button.data('estado'));
       });
 
-      // Enviar formulario (POST)
       $('#formNuevaAdmision').submit(function (e) {
         e.preventDefault();
         $('#err_paciente, #err_fecha, #err_motivo').text('');
@@ -188,7 +289,7 @@ block content
         if (flagError) return;
 
         $.ajax({
-          url: '/admision/guardar', 
+          url: '/admision/guardar',
           method: 'POST',
           contentType: 'application/json',
           data: JSON.stringify(data),
@@ -199,16 +300,11 @@ block content
           },
           error: function (err) {
             $('#modalAdmision').modal('hide');
-            if (err.responseJSON && err.responseJSON.error) {
-              mostrarErrorAlerta(err.responseJSON.error);
-            } else {
-              mostrarErrorAlerta('Error interno al registrar la admisión.');
-            }
+            mostrarErrorAlerta(err.responseJSON?.error || 'Error interno al registrar la admisión.');
           }
         });
       });
 
-      // Enviar formulario editado 
       $('#formEditarAdmision').submit(function (e) {
         e.preventDefault();
         $('#err_edit_fecha, #err_edit_tipo, #err_edit_estado').text('');
@@ -239,31 +335,22 @@ block content
           },
           error: function (err) {
             $('#modalEditarAdmision').modal('hide');
-            if (err.responseJSON && err.responseJSON.error) {
-              mostrarErrorAlerta(err.responseJSON.error);
-            } else {
-              mostrarErrorAlerta('Error al intentar modificar la admisión.');
-            }
+            mostrarErrorAlerta(err.responseJSON?.error || 'Error al intentar modificar la admisión.');
           }
         });
       });
     });
 
-    // Función directa para el botón "Cancelar"
     function cancelarAdmisionDirecto(id) {
       $.ajax({
         url: `/admision/${id}/cancelar`,
-        method: 'PUT', 
+        method: 'PUT',
         success: function(res) {
           dispararToast('La admisión fue cancelada correctamente.');
           setTimeout(() => { location.reload(); }, 1500);
         },
         error: function(err) {
-          if (err.responseJSON && err.responseJSON.error) {
-            mostrarErrorAlerta(err.responseJSON.error);
-          } else {
-            mostrarErrorAlerta('No se pudo procesar la baja de la admisión.');
-          }
+          mostrarErrorAlerta(err.responseJSON?.error || 'No se pudo procesar la baja de la admisión.');
         }
       });
     }

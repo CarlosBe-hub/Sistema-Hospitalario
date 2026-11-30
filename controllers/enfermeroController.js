@@ -123,6 +123,11 @@ exports.guardarHistorial = async (req, res) => {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
     }
 
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación ya no se encuentra activa.' });
+    }
+
     const nuevoHistorial = await HistorialMedico.create({
       id_internacion,
       id_paciente, 
@@ -162,14 +167,38 @@ exports.guardarSignosVitales = async (req, res) => {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
     }
 
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación ya no se encuentra activa.' });
+    }
+
+    const regexPresion = /^\d{2,3}\/\d{2,3}$/;
+    if (!presion_arterial || !regexPresion.test(presion_arterial.trim())) {
+      return res.status(400).json({ error: 'La presión arterial debe tener formato Ej: 120/80.' });
+    }
+
+    const temp = parseFloat(temperatura);
+    const fc = parseInt(frecuencia_cardiaca, 10);
+    const fr = parseInt(frecuencia_respiratoria, 10);
+
+    if (isNaN(temp) || temp < 30 || temp > 45) {
+      return res.status(400).json({ error: 'La temperatura debe estar entre 30 °C y 45 °C.' });
+    }
+    if (isNaN(fc) || fc < 20 || fc > 250) {
+      return res.status(400).json({ error: 'La frecuencia cardíaca debe estar entre 20 y 250 lpm.' });
+    }
+    if (isNaN(fr) || fr < 5 || fr > 80) {
+      return res.status(400).json({ error: 'La frecuencia respiratoria debe estar entre 5 y 80 rpm.' });
+    }
+
     const nuevosSignos = await SignosVitales.create({
       id_internacion,
       id_paciente, 
       id_enfermero,
-      presion_arterial,
-      frecuencia_cardiaca,
-      frecuencia_respiratoria,
-      temperatura,
+      presion_arterial: presion_arterial.trim(),
+      frecuencia_cardiaca: fc,
+      frecuencia_respiratoria: fr,
+      temperatura: temp,
       aspecto_general,
       fecha_hora: new Date() 
     });
@@ -192,15 +221,20 @@ exports.guardarPlanCuidados = async (req, res) => {
       intervenciones, medicamentos_administrados, observaciones 
     } = req.body;
 
-    if (!id_internacion || !id_paciente || !id_enfermero || !plan_cuidados) {
+    if (!id_internacion || !id_paciente || !id_enfermero || !plan_cuidados || !plan_cuidados.trim()) {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
+    }
+
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación ya no se encuentra activa.' });
     }
 
     const nuevoCuidado = await CuidadosEnfermeria.create({
       id_internacion,
       id_paciente,
       id_enfermero,
-      plan_cuidados,
+      plan_cuidados: plan_cuidados.trim(),
       intervenciones,
       medicamentos_administrados,
       observaciones,
@@ -319,6 +353,10 @@ exports.editarEnfermero = async (req, res) => {
 exports.cambiarEstadoEnfermero = async (req, res) => {
   try {
     const { id_enfermero, nuevo_estado } = req.body;
+
+    if (!['Activo', 'Inactivo'].includes(nuevo_estado)) {
+      return res.status(400).send('Estado no válido.');
+    }
 
     await Enfermero.update(
       { estado: nuevo_estado },

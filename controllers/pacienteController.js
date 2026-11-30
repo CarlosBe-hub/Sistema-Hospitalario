@@ -340,6 +340,16 @@ const procesarIdentificacionNN = async (req, res) => {
     });
 
     if (pacienteExistente) {
+      const yaInternado = await Internacion.findOne({
+        where: { id_paciente: pacienteExistente.id_paciente, estado: 'Activa' },
+        transaction: t
+      });
+
+      if (yaInternado) {
+        await t.rollback();
+        return res.status(400).send('El DNI ingresado pertenece a un paciente que ya tiene una internación activa.');
+      }
+
       await Internacion.update(
         { id_paciente: pacienteExistente.id_paciente },
         { where: { id_paciente: pacienteNN.id_paciente }, transaction: t }
@@ -352,7 +362,7 @@ const procesarIdentificacionNN = async (req, res) => {
         );
       }
 
-      // Actualizar datos de contacto obra social si se completaron en el modal
+      // Actualizar datos de contacto u obra social si se completaron en el modal
       await pacienteExistente.update({
         telefono: telefono || pacienteExistente.telefono,
         id_obra_social: obraSocialAsignada || pacienteExistente.id_obra_social,

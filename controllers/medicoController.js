@@ -1,7 +1,8 @@
 const { 
   Internacion, Paciente, Diagnostico, Tratamiento, 
   AltaMedica, SignosVitales, Cama, Habitacion, Medico, 
-  Especializacion, Guardia, Alergia, PacienteAlergia, Admision 
+  Especializacion, Guardia, Alergia, PacienteAlergia, Admision,
+  HistorialMedico, CuidadosEnfermeria
 } = require('../models');
 const { Op } = require('sequelize');
 
@@ -49,6 +50,8 @@ exports.detallePaciente = async (req, res) => {
           ]
         },
         { model: SignosVitales }, 
+        { model: HistorialMedico },
+        { model: CuidadosEnfermeria },
         { model: Diagnostico, include: [{ model: Medico }] },
         { model: Tratamiento, include: [{ model: Medico }] },
         { 
@@ -59,6 +62,7 @@ exports.detallePaciente = async (req, res) => {
       ],
       order: [
         [SignosVitales, 'id_signos', 'DESC'],
+        [CuidadosEnfermeria, 'fecha', 'DESC'],
         [Diagnostico, 'fecha', 'DESC'], 
         [Tratamiento, 'fecha_indicacion', 'DESC']
       ]
@@ -75,21 +79,26 @@ exports.detallePaciente = async (req, res) => {
   }
 };
 
-// Guardar Evaluación Médica y Diagnóstico
+// Guardar Evaluación Médica y Diagnostico
 exports.guardarDiagnostico = async (req, res) => {
   try {
     const { id_internacion, id_paciente, id_medico, descripcion, pruebas_solicitadas } = req.body;
 
-    if (!id_internacion || !id_paciente || !id_medico || !descripcion) {
+    if (!id_internacion || !id_paciente || !id_medico || !descripcion || !descripcion.trim()) {
       return res.status(400).json({ error: 'Faltan datos obligatorios para registrar el diagnóstico.' });
+    }
+
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación no existe o ya no se encuentra activa.' });
     }
 
     const nuevoDiagnostico = await Diagnostico.create({
       id_internacion,
       id_paciente, 
       id_medico,
-      descripcion,
-      pruebas_solicitadas: pruebas_solicitadas || 'Ninguna',
+      descripcion: descripcion.trim(),
+      pruebas_solicitadas: pruebas_solicitadas ? pruebas_solicitadas.trim() : 'Ninguna',
       fecha: new Date() 
     });
 
@@ -103,7 +112,7 @@ exports.guardarDiagnostico = async (req, res) => {
   }
 };
 
-// Guardar un nuevo Tratamiento o Indicación Médica
+// Guardar un nuevo Tratamiento 
 exports.guardarTratamiento = async (req, res) => {
   try {
     const { 
@@ -113,6 +122,11 @@ exports.guardarTratamiento = async (req, res) => {
 
     if (!id_internacion || !id_medico) {
       return res.status(400).json({ error: 'Faltan datos obligatorios para indicar el tratamiento.' });
+    }
+
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación no existe o ya no se encuentra activa.' });
     }
 
     const nuevoTratamiento = await Tratamiento.create({
@@ -148,8 +162,8 @@ exports.darAlta = async (req, res) => {
     }
 
     const internacion = await Internacion.findByPk(id_internacion);
-    if (!internacion) {
-      return res.status(404).json({ error: 'Internación no encontrada.' });
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación no existe o ya fue finalizada previamente.' });
     }
 
     const todasLasInstrucciones = `
@@ -178,11 +192,14 @@ exports.darAlta = async (req, res) => {
       }
     }
 
-    if (internacion.id_admision) {
-      const admision = await Admision.findByPk(internacion.id_admision);
-      if (admision) {
-        await admision.update({ estado: 'Inactivo' });
+    const admisionActiva = await Admision.findOne({
+      where: {
+        id_paciente: internacion.id_paciente,
+        estado: { [Op.in]: ['activo', 'Activo'] }
       }
+    });
+    if (admisionActiva) {
+      await admisionActiva.update({ estado: 'Inactivo' });
     }
 
     res.status(200).json({ 
@@ -227,6 +244,8 @@ exports.detalleHistorial = async (req, res) => {
           include: [{ model: Medico }]
         },
         { model: SignosVitales },
+        { model: HistorialMedico },
+        { model: CuidadosEnfermeria },
         { model: Diagnostico, include: [{ model: Medico }] },
         { model: Tratamiento, include: [{ model: Medico }] },
         { 
@@ -236,6 +255,7 @@ exports.detalleHistorial = async (req, res) => {
       ],
       order: [
         [SignosVitales, 'fecha_hora', 'ASC'], 
+        [CuidadosEnfermeria, 'fecha', 'ASC'],
         [Diagnostico, 'fecha', 'ASC'],
         [Tratamiento, 'fecha_indicacion', 'ASC']
       ]
@@ -373,6 +393,10 @@ exports.editarMedico = async (req, res) => {
 exports.cambiarEstadoMedico = async (req, res) => {
   try {
     const { id_medico, nuevo_estado } = req.body;
+
+    if (!['Activo', 'Inactivo'].includes(nuevo_estado)) {
+      return res.status(400).send('Estado no válido.');
+    }
 
     await Medico.update(
       { estado: nuevo_estado },

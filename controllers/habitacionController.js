@@ -25,7 +25,7 @@ const getMapaHabitaciones = async (req, res, next) => {
   }
 };
 
-// Cambiar el estado de la cama a "Libre" (Higienizar)
+// Cambiar el estado de la cama a Libre 
 const higienizarCama = async (req, res, next) => {
   try {
     const { id_cama } = req.params;
@@ -33,6 +33,10 @@ const higienizarCama = async (req, res, next) => {
 
     if (!cama) {
       return res.status(404).send('Cama no encontrada.');
+    }
+
+    if (cama.estado === 'Ocupada') {
+      return res.status(400).send('No se puede higienizar una cama que se encuentra ocupada.');
     }
 
     // Pasamos la cama a estado Libre
@@ -45,7 +49,7 @@ const higienizarCama = async (req, res, next) => {
   }
 };
 
-//  Obtener camas de una habitación (para el Modal AJAX)
+// Obtener camas de una habitación 
 const obtenerCamasPorHabitacion = async (req, res, next) => {
   try {
     const { idHabitacion } = req.params;

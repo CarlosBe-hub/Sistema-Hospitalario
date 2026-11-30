@@ -12,10 +12,15 @@ module.exports = {
 
   async procesarLogin(req, res) {
     try {
-      const { email, password } = req.body;
+      const emailLimpio = req.body.email ? req.body.email.trim().toLowerCase() : '';
+      const password = req.body.password || '';
+
+      if (!emailLimpio || !password) {
+        return res.render('login', { error: 'Debe ingresar correo electrónico y contraseña.' });
+      }
 
       const usuario = await Usuario.findOne({ 
-        where: { email }, 
+        where: { email: emailLimpio }, 
         include: [{ model: Rol, as: 'rol' }] 
       });
 

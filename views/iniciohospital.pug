@@ -1,8 +1,129 @@
 extends layout
 
 block content
-  .container.text-center.mt-5
-    h1 Bienvenido al Sistema Hospitalario e Internacion
-    p.lead Selecciona una opción en el menú lateral para comenzar.
+  .container.py-4
+    // Encabezado de bienvenida
+    .p-4.mb-4.bg-white.rounded-3.shadow-sm.border-start.border-primary.border-4
+      .row.align-items-center
+        .col-md-8
+          h2.fw-bold.text-dark.mb-1
+            i.bi.bi-hospital.text-primary.me-2
+            | Hospital San Carlos — Panel Operativo
+          if user
+            p.text-muted.mb-0
+              | Sesión iniciada como 
+              strong #{user.nombre}
+              |  | Perfil activo: 
+              span.badge.bg-primary.text-uppercase #{user.rol}
+        .col-md-4.text-md-end.mt-3.mt-md-0
+          span.text-muted.small
+            i.bi.bi-shield-check.text-success.me-1
+            | Sistema de Gestión Clínica e Internación
 
-    img(src="/img/img-internacion.jpg", alt="Sala de Internación", class="img-fluid mt-4 shadow", style="max-width: 1000px; border-radius: 5px;")
+    // Circuito Operativo Visual
+    .card.mb-4.border-0.shadow-sm
+      .card-header.bg-dark.text-white.py-2
+        small.fw-bold.text-uppercase
+          i.bi.bi-diagram-3-fill.me-2
+          | Flujo Clínico-Administrativo del Paciente
+      .card-body.bg-light
+        .row.text-center.g-3
+          .col-md-3
+            .p-3.bg-white.rounded.border.h-100
+              span.badge.bg-primary.mb-2 Paso 1 · Recepción
+              h6.fw-bold.mb-1 Padrón y Admisión
+              small.text-muted Registro de datos personales, obra social y motivo de ingreso.
+          .col-md-3
+            .p-3.bg-white.rounded.border.h-100
+              span.badge.bg-info.text-dark.mb-2 Paso 2 · Camas
+              h6.fw-bold.mb-1 Asignación de Internación
+              small.text-muted Selección de Ala, Habitación y Cama con control de género.
+          .col-md-3
+            .p-3.bg-white.rounded.border.h-100
+              span.badge.bg-warning.text-dark.mb-2 Paso 3 · Enfermería
+              h6.fw-bold.mb-1 Triaje, Alergias y Cuidados
+              small.text-muted Signos vitales, anamnesis, alertas 3FN y administración de fármacos.
+          .col-md-3
+            .p-3.bg-white.rounded.border.h-100
+              span.badge.bg-success.mb-2 Paso 4 · Médico
+              h6.fw-bold.mb-1 Evolución y Alta Médica
+              small.text-muted Diagnósticos, prescripciones, egreso y liberación para limpieza.
+
+    // Accesos rápidos según el rol
+    if user
+      h5.fw-bold.text-secondary.mb-3 Accesos Directos Habilitados
+      .row.g-3.mb-4
+        if ['admin', 'recepcion'].includes(user.rol)
+          .col-md-3
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-primary
+                  i.bi.bi-people-fill.me-2
+                  | Padrón de Pacientes
+                p.small.text-muted.flex-grow-1 Alta de pacientes nuevos, edición de datos y pase directo a internación.
+                a.btn.btn-outline-primary.btn-sm.w-100(href="/pacientes") Ir a Pacientes
+
+          .col-md-3
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-primary
+                  i.bi.bi-journal-plus.me-2
+                  | Admisiones
+                p.small.text-muted.flex-grow-1 Gestión de ingresos por guardia, derivación médica o cirugía programada.
+                a.btn.btn-outline-primary.btn-sm.w-100(href="/admision") Ir a Admisiones
+
+          .col-md-3
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-success
+                  i.bi.bi-plus-circle.me-2
+                  | Nueva Internación
+                p.small.text-muted.flex-grow-1 Asignar habitación y cama disponible a un paciente registrado.
+                a.btn.btn-success.btn-sm.w-100(href="/internacion/nueva") Internar Paciente
+
+          .col-md-3
+            .card.h-100.shadow-sm.border-danger.border-opacity-50
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-danger
+                  i.bi.bi-exclamation-triangle-fill.me-2
+                  | Emergencia NN
+                p.small.text-muted.flex-grow-1 Ingreso inmediato sin DNI para pacientes inconscientes o de urgencia.
+                a.btn.btn-danger.btn-sm.w-100(href="/emergencia/crear") Crear Paciente NN
+
+        if ['admin', 'enfermero'].includes(user.rol)
+          .col-md-4
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-primary
+                  i.bi.bi-clipboard-pulse.me-2
+                  | Panel de Enfermería
+                p.small.text-muted.flex-grow-1 Toma de signos vitales, historial inicial, alergias (3FN) y plan de cuidados.
+                a.btn.btn-primary.btn-sm.w-100(href="/enfermeria") Abrir Panel Enfermería
+
+          .col-md-4
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-info
+                  i.bi.bi-grid-3x3-gap-fill.me-2
+                  | Mapa de Habitaciones
+                p.small.text-muted.flex-grow-1 Control visual de camas ocupadas, disponibles y pendientes de higienización.
+                a.btn.btn-outline-info.text-dark.btn-sm.w-100(href="/habitaciones/mapa") Ver Mapa de Camas
+
+        if ['admin', 'medico'].includes(user.rol)
+          .col-md-4
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-danger
+                  i.bi.bi-stethoscope.me-2
+                  | Evaluación Médica Activa
+                p.small.text-muted.flex-grow-1 Evoluciones clínicas, solicitud de estudios, prescripciones y firma de altas.
+                a.btn.btn-danger.btn-sm.w-100(href="/medico") Ver Pacientes Internados
+
+          .col-md-4
+            .card.h-100.shadow-sm.border-0
+              .card-body.d-flex.flex-column
+                h6.fw-bold.text-secondary
+                  i.bi.bi-clock-history.me-2
+                  | Archivo de Historias Clínicas
+                p.small.text-muted.flex-grow-1 Consulta retrospectiva de internaciones cerradas y documentos de egreso.
+                a.btn.btn-outline-secondary.btn-sm.w-100(href="/medico/historial") Ver Historial Médico
