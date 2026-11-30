@@ -31,10 +31,10 @@ block content
       .d-flex.align-items-center
         label.fw-bold.me-2.text-nowrap(for="filtroEstado") Filtrar vista:
         select#filtroEstado.form-select.border-primary.fw-bold(style="width: auto; cursor: pointer;")
-          option(value="Activa" selected) 🏥 Solo Internados (Activas)
-          option(value="") 📁 Historial Completo (Todas)
-          option(value="Alta Firmada") ✔️ Solo Altas Firmadas
-          option(value="Anulada") ✖️ Solo Anuladas
+          option(value="Activa" selected)  Solo Internados (Activas)
+          option(value="")  Historial Completo (Todas)
+          option(value="Alta Firmada")  Solo Altas Firmadas
+          option(value="Anulada")  Solo Anuladas
 
     table#tablaInternaciones.table.table-bordered.table-hover
       thead
@@ -49,14 +49,13 @@ block content
           th Cama
           th Estado Cama
           th Estado Internación
-          th Género en la Cama
           th Acciones
       tbody
         each internacion in internaciones
           tr
             td
               if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
-                span.badge.bg-danger.me-2 ⚠️ Emergencia NN
+                span.badge.bg-danger.me-2  Emergencia NN
               else
                 | #{internacion.Paciente ? internacion.Paciente.nombre + ' ' + internacion.Paciente.apellido : 'N/D'}
                 
@@ -100,23 +99,19 @@ block content
               else
                 span.badge.bg-primary Activa
 
-            - var generoEnCama = internacion.Paciente ? internacion.Paciente.genero : 'N/D'
-            td= generoEnCama
-
             td.text-center
-              if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
-                button.btn.btn-sm.btn-warning.btn-identificar.me-1(
-                  type="button"
-                  data-bs-toggle="modal"
-                  data-bs-target="#modalIdentificar"
-                  data-id=internacion.Paciente.id_paciente
-                  data-dni=internacion.Paciente.dni
-                  title="Identificar Paciente NN"
-                )
-                  i.bi.bi-person-check-fill
-              
-              // Botones para internaciones activas
               if internacion.estado === 'Activa'
+                if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
+                  button.btn.btn-sm.btn-warning.btn-identificar.me-1(
+                    type="button"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalIdentificar"
+                    data-id=internacion.Paciente.id_paciente
+                    data-dni=internacion.Paciente.dni
+                    title="Identificar Paciente NN"
+                  )
+                    i.bi.bi-person-check-fill
+
                 button.btn.btn-sm.btn-warning.me-1(
                   type="button"
                   onclick=`abrirModalTraslado(${internacion.id_internacion}, '${internacion.Paciente ? internacion.Paciente.nombre + " " + internacion.Paciente.apellido : "Paciente"}')`
@@ -132,7 +127,7 @@ block content
                 )
                   i.bi.bi-x-circle-fill.me-1
                   | Anular
-              else if !internacion.Paciente || !internacion.Paciente.dni.startsWith('NN-')
+              else
                 span.text-muted -
 
     // Modal Identificar Paciente NN
@@ -314,7 +309,7 @@ block scripts
         });
       });
 
-      // Manejador de cambio de habitación para rellenar las camas vía AJAX
+      // Manejador de cambio de habitación para rellenar las camas
       $('#selectHabitacion').on('change', function() {
         const idHabitacion = $(this).val();
         const $selectCama = $('#selectCama');

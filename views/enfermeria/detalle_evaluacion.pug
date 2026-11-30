@@ -101,7 +101,7 @@ block content
 
           .row.mb-3
             .col-md-6
-              label.form-label Motivo de Internación
+              label.form-label Motivo de Consulta / Relato del Paciente
               input.form-control(type="text", name="motivo_internacion", value=hClinico.motivo_internacion, required=!hClinico.id_historialmedico, readonly=hClinico.id_historialmedico)
             .col-md-6
               label.form-label Síntomas Principales
@@ -116,21 +116,18 @@ block content
               textarea.form-control(name="medicamentos_actuales", rows="2", readonly=hClinico.id_historialmedico)= hClinico.medicamentos_actuales
 
           .row.mb-3
-            .col-md-4
-              label.form-label Observaciones de Alergias (Ingreso)
-              input.form-control(type="text", name="alergias", value=hClinico.alergias, readonly=hClinico.id_historialmedico)
-            .col-md-4
-              label.form-label Cirugías
-              input.form-control(type="text", name="cirugias", value=hClinico.cirugias, readonly=hClinico.id_historialmedico)
-            .col-md-4
+            .col-md-6
+              label.form-label Cirugías Previas
+              input.form-control(type="text", name="cirugias", placeholder="Ej: Apendicectomía, ninguna...", value=hClinico.cirugias, readonly=hClinico.id_historialmedico)
+            .col-md-6
               label.form-label Antecedentes Familiares
-              input.form-control(type="text", name="antecedentes_familiares", value=hClinico.antecedentes_familiares, readonly=hClinico.id_historialmedico)
+              input.form-control(type="text", name="antecedentes_familiares", placeholder="Ej: Hipertensión, diabetes...", value=hClinico.antecedentes_familiares, readonly=hClinico.id_historialmedico)
 
           if !hClinico.id_historialmedico
             button.btn.btn-primary(type="submit") Guardar Historial Médico
           div#msgHistorial.mt-2
 
-      // ALERGIAS DEL PACIENTE (TABLA NORMALIZADA 3FN)
+      // ALERGIAS DEL PACIENTE
       .tab-pane.fade#alergias(role="tabpanel")
         h5.mb-3 Registrar Alergia en Ficha del Paciente
         form#formAlergia.p-3.bg-light.border.rounded.mb-4
@@ -273,7 +270,8 @@ block scripts
       // Signos Vitales
       $('#formSignos').on('submit', function(e) {
         e.preventDefault();
-        const form = $(this);$.ajax({
+        const form = $(this);
+        $.ajax({
           url: '/enfermeria/signos-vitales',
           method: 'POST',
           data: form.serialize(),
@@ -291,7 +289,8 @@ block scripts
       // Historial Médico
       $('#formHistorial').on('submit', function(e) {
         e.preventDefault();
-        const form = $(this);$.ajax({
+        const form = $(this);
+        $.ajax({
           url: '/enfermeria/historial',
           method: 'POST',
           data: form.serialize(),
@@ -306,10 +305,11 @@ block scripts
         });
       });
 
-      // Alergias (3FN)
+      // Alergias
       $('#formAlergia').on('submit', function(e) {
         e.preventDefault();
-        const form = $(this);$.ajax({
+        const form = $(this);
+        $.ajax({
           url: '/enfermeria/alergia',
           method: 'POST',
           data: form.serialize(),
@@ -327,7 +327,8 @@ block scripts
       // Plan de Cuidados
       $('#formCuidados').on('submit', function(e) {
         e.preventDefault();
-        const form = $(this);$.ajax({
+        const form = $(this);
+        $.ajax({
           url: '/enfermeria/plan-cuidados',
           method: 'POST',
           data: form.serialize(),
