@@ -97,7 +97,8 @@ const crearPaciente = async (req, res) => {
       contacto_emergencia,
       direccion,
       estado: estado || 'Activo',
-      id_obra_social: idObraSocial
+      id_obra_social: idObraSocial,
+      es_nn: false
     });
 
     res.redirect('/pacientes?nuevo=1&success=1');
@@ -308,7 +309,16 @@ const buscarPorDNI = async (req, res) => {
 
 // Procesar los datos reales del paciente NN desde el modal flotante
 const procesarIdentificacionNN = async (req, res) => {
-  const { sequelize, Internacion, Admision } = require('../models');
+  const {
+    sequelize,
+    Internacion,
+    Admision,
+    Diagnostico,
+    HistorialMedico,
+    CuidadosEnfermeria,
+    PacienteAlergia,
+    ContactoEmergencia
+  } = require('../models');
   const t = await sequelize.transaction();
 
   try {
@@ -330,7 +340,7 @@ const procesarIdentificacionNN = async (req, res) => {
       fechaNacimiento = new Date(`${anioNacimiento}-01-01`);
     }
 
-    // Verificar si el DNI ya pertenece a un paciente real existente en el sistema
+    // Verificar si el dni ya pertenece a un paciente real existente en el sistema
     const pacienteExistente = await Paciente.findOne({
       where: {
         dni: dniLimpio,
@@ -350,26 +360,76 @@ const procesarIdentificacionNN = async (req, res) => {
         return res.status(400).send('El DNI ingresado pertenece a un paciente que ya tiene una internación activa.');
       }
 
+      const idOrigen = pacienteNN.id_paciente;
+      const idDestino = pacienteExistente.id_paciente;
+
       await Internacion.update(
-        { id_paciente: pacienteExistente.id_paciente },
-        { where: { id_paciente: pacienteNN.id_paciente }, transaction: t }
+        { id_paciente: idDestino },
+        { where: { id_paciente: idOrigen }, transaction: t }
       );
 
       if (Admision) {
         await Admision.update(
-          { id_paciente: pacienteExistente.id_paciente },
-          { where: { id_paciente: pacienteNN.id_paciente }, transaction: t }
+          { id_paciente: idDestino },
+          { where: { id_paciente: idOrigen }, transaction: t }
         );
       }
 
-      // Actualizar datos de contacto u obra social si se completaron en el modal
+      if (Diagnostico) {
+        await Diagnostico.update(
+          { id_paciente: idDestino },
+          { where: { id_paciente: idOrigen }, transaction: t }
+        );
+      }
+
+      if (HistorialMedico) {
+        await HistorialMedico.update(
+          { id_paciente: idDestino },
+          { where: { id_paciente: idOrigen }, transaction: t }
+        );
+      }
+
+      if (CuidadosEnfermeria) {
+        await CuidadosEnfermeria.update(
+          { id_paciente: idDestino },
+          { where: { id_paciente: idOrigen }, transaction: t }
+        );
+      }
+
+      if (ContactoEmergencia) {
+        await ContactoEmergencia.update(
+          { id_paciente: idDestino },
+          { where: { id_paciente: idOrigen }, transaction: t }
+        );
+      }
+
+      if (PacienteAlergia) {
+        const alergiasNN = await PacienteAlergia.findAll({
+          where: { id_paciente: idOrigen },
+          transaction: t
+        });
+
+        for (const alNN of alergiasNN) {
+          const yaLaTiene = await PacienteAlergia.findOne({
+            where: { id_paciente: idDestino, id_alergia: alNN.id_alergia },
+            transaction: t
+          });
+
+          if (!yaLaTiene) {
+            await alNN.update({ id_paciente: idDestino }, { transaction: t });
+          } else {
+            await alNN.destroy({ transaction: t });
+          }
+        }
+      }
+
       await pacienteExistente.update({
         telefono: telefono || pacienteExistente.telefono,
         id_obra_social: obraSocialAsignada || pacienteExistente.id_obra_social,
         estado: 'Activo'
       }, { transaction: t });
 
-      // Borrar el registro temporal NN
+      // Elimina el registro temporal NN ya sin referencias activas
       await pacienteNN.destroy({ transaction: t });
     } else {
       await pacienteNN.update({
