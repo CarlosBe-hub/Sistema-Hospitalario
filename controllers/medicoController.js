@@ -1,8 +1,9 @@
+const bcrypt = require('bcrypt');
 const { 
-  Internacion, Paciente, Diagnostico, Tratamiento, 
+  sequelize, Internacion, Paciente, Diagnostico, Tratamiento, 
   AltaMedica, SignosVitales, Cama, Habitacion, Medico, 
   Especializacion, Guardia, Alergia, PacienteAlergia, Admision,
-  HistorialMedico, CuidadosEnfermeria
+  HistorialMedico, CuidadosEnfermeria, Usuario, Rol
 } = require('../models');
 const { Op } = require('sequelize');
 
@@ -231,7 +232,7 @@ exports.vistaHistorial = async (req, res) => {
   }
 };
 
-// Ver el reporte clínico cerrado y completo de una internación pasada
+// Ver el reporte clinico cerrado y completo de una internacion pasada
 exports.detalleHistorial = async (req, res) => {
   try {
     const { id_internacion } = req.params;
@@ -272,16 +273,44 @@ exports.detalleHistorial = async (req, res) => {
   }
 };
 
-// Renderizar panel principal del Admin
-exports.getGestionMedico = async (req, res) => {
-  try {
-    const medicos = await Medico.findAll({
+// Helper interno para obtener medicos junto con su usuario de acceso asociado
+const obtenerDatosGestionMedico = async () => {
+  const [medicosRaw, especializaciones, guardias, usuariosMedicos] = await Promise.all([
+    Medico.findAll({
       include: [{ model: Guardia, as: 'guardia' }],
       order: [['id_medico', 'DESC']]
-    });
+    }),
+    Especializacion.findAll({ order: [['nombre', 'ASC']] }),
+    Guardia.findAll({ order: [['nombre_guardia', 'ASC']] }),
+    Usuario.findAll({ where: { id_rol: 2 } })
+  ]);
 
-    const especializaciones = await Especializacion.findAll({ order: [['nombre', 'ASC']] });
-    const guardias = await Guardia.findAll({ order: [['nombre_guardia', 'ASC']] });
+  const medicos = medicosRaw.map((m) => {
+    const nombreEsperado = `dr. ${m.nombre.trim()} ${m.apellido.trim()}`.toLowerCase();
+    const usuarioAsociado = usuariosMedicos.find(
+      (u) => u.nombre && u.nombre.trim().toLowerCase() === nombreEsperado
+    );
+
+    return {
+      ...m.dataValues,
+      guardia: m.guardia,
+      id_usuario: usuarioAsociado ? usuarioAsociado.id_usuario : null,
+      email: usuarioAsociado ? usuarioAsociado.email : ''
+    };
+  });
+
+  return { medicos, especializaciones, guardias };
+};
+
+// Helper interno para recargar la vista con mensaje de error
+const renderizarConError = async (res, errorMsg) => {
+  const { medicos, especializaciones, guardias } = await obtenerDatosGestionMedico();
+  return res.render('medico/gestionMedico', { medicos, especializaciones, guardias, errorMsg });
+};
+
+exports.getGestionMedico = async (req, res) => {
+  try {
+    const { medicos, especializaciones, guardias } = await obtenerDatosGestionMedico();
 
     res.render('medico/gestionMedico', { 
       medicos, 
@@ -295,96 +324,186 @@ exports.getGestionMedico = async (req, res) => {
   }
 };
 
-// Procesar la creación de un nuevo Médico 
+// Procesar la creacion de un nuevo medico y su usuario de acceso
 exports.crearMedico = async (req, res) => {
+  const t = await sequelize.transaction();
+
   try {
-    const { nombre, apellido, dni, nro_matricula, id_especializacion, id_guardia } = req.body;
+    const {
+      nombre, apellido, dni, nro_matricula,
+      id_especializacion, id_guardia, email, password
+    } = req.body;
 
-    const existeMatricula = await Medico.findOne({ where: { nro_matricula } });
+    if (!nombre || !apellido || !dni || !nro_matricula || !email || !password) {
+      await t.rollback();
+      return renderizarConError(res, 'Todos los campos profesionales y credenciales de acceso son obligatorios.');
+    }
+
+    const emailLimpio = email.trim().toLowerCase();
+    const dniLimpio = dni.trim();
+    const matriculaLimpia = nro_matricula.trim();
+
+    const [existeMatricula, existeDni, existeEmail] = await Promise.all([
+      Medico.findOne({ where: { nro_matricula: matriculaLimpia }, transaction: t }),
+      Medico.findOne({ where: { dni: dniLimpio }, transaction: t }),
+      Usuario.findOne({ where: { email: emailLimpio }, transaction: t })
+    ]);
+
     if (existeMatricula) {
-      const medicos = await Medico.findAll({ include: [{ model: Guardia, as: 'guardia' }], order: [['id_medico', 'DESC']] });
-      const especializaciones = await Especializacion.findAll({ order: [['nombre', 'ASC']] });
-      const guardias = await Guardia.findAll({ order: [['nombre_guardia', 'ASC']] });
-      return res.render('medico/gestionMedico', {
-        medicos, especializaciones, guardias,
-        errorMsg: `La matrícula '${nro_matricula}' ya está registrada por otro médico.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `La matrícula '${matriculaLimpia}' ya está registrada por otro médico.`);
     }
 
-    const existeDni = await Medico.findOne({ where: { dni } });
     if (existeDni) {
-      const medicos = await Medico.findAll({ include: [{ model: Guardia, as: 'guardia' }], order: [['id_medico', 'DESC']] });
-      const especializaciones = await Especializacion.findAll({ order: [['nombre', 'ASC']] });
-      const guardias = await Guardia.findAll({ order: [['nombre_guardia', 'ASC']] });
-      return res.render('medico/gestionMedico', {
-        medicos, especializaciones, guardias,
-        errorMsg: `El DNI '${dni}' ya pertenece a un médico del sistema.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `El DNI '${dniLimpio}' ya pertenece a un médico del sistema.`);
     }
 
-    await Medico.create({
-      nombre,
-      apellido,
-      dni, 
-      nro_matricula,
-      especializacion: req.body.especializacion || 'General',
-      id_especializacion: id_especializacion ? parseInt(id_especializacion) : null,
-      id_guardia: id_guardia ? parseInt(id_guardia) : null,
-      estado: 'Activo'
-    });
+    if (existeEmail) {
+      await t.rollback();
+      return renderizarConError(res, `El correo '${emailLimpio}' ya está registrado por otro usuario.`);
+    }
 
+    // Obtener el nombre textual de la especialización seleccionada
+    let nombreEspecialidad = req.body.especializacion || 'General';
+    if (id_especializacion) {
+      const espObj = await Especializacion.findByPk(parseInt(id_especializacion, 10), { transaction: t });
+      if (espObj) nombreEspecialidad = espObj.nombre;
+    }
+
+    // Crear registro profesional en tabla medico
+    await Medico.create({
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      dni: dniLimpio, 
+      nro_matricula: matriculaLimpia,
+      especializacion: nombreEspecialidad,
+      id_especializacion: id_especializacion ? parseInt(id_especializacion, 10) : null,
+      id_guardia: id_guardia ? parseInt(id_guardia, 10) : null,
+      estado: 'Activo'
+    }, { transaction: t });
+
+    // Buscar rol medico y encriptar contraseña
+    const rolMedico = await Rol.findOne({ where: { nombre: 'medico' }, transaction: t });
+    const passwordHash = await bcrypt.hash(password.trim(), 10);
+
+    // Crear usuario de acceso en tabla usuarios
+    await Usuario.create({
+      nombre: `Dr. ${nombre.trim()} ${apellido.trim()}`,
+      email: emailLimpio,
+      password: passwordHash,
+      id_rol: rolMedico ? rolMedico.id_rol : 2
+    }, { transaction: t });
+
+    await t.commit();
     res.redirect('/medico/GestionMedico?success=1');
   } catch (error) {
-    console.error('Error al guardar el nuevo médico:', error);
+    await t.rollback();
+    console.error('Error al guardar el nuevo médico y usuario:', error);
     res.status(500).send('Error interno del servidor al crear el médico.');
   }
 };
 
-// Procesar la edición de un Médico existente
+// Procesar la edicion de un Medico existente y sus credenciales de acceso
 exports.editarMedico = async (req, res) => {
-  try {
-    const { id_medico, nombre, apellido, dni, nro_matricula, id_especializacion, id_guardia } = req.body;
+  const t = await sequelize.transaction();
 
-    const dniRepetido = await Medico.findOne({ 
-      where: { dni, id_medico: { [Op.ne]: id_medico } } 
-    });
+  try {
+    const {
+      id_medico, id_usuario, nombre, apellido, dni,
+      nro_matricula, id_especializacion, id_guardia, email, password
+    } = req.body;
+
+    const dniLimpio = dni.trim();
+    const matriculaLimpia = nro_matricula.trim();
+    const emailLimpio = email ? email.trim().toLowerCase() : '';
+    const passwordLimpia = password ? password.trim() : '';
+
+    const [dniRepetido, matriculaRepetida] = await Promise.all([
+      Medico.findOne({ where: { dni: dniLimpio, id_medico: { [Op.ne]: id_medico } }, transaction: t }),
+      Medico.findOne({ where: { nro_matricula: matriculaLimpia, id_medico: { [Op.ne]: id_medico } }, transaction: t })
+    ]);
+
     if (dniRepetido) {
-      const medicos = await Medico.findAll({ include: [{ model: Guardia, as: 'guardia' }], order: [['id_medico', 'DESC']] });
-      const especializaciones = await Especializacion.findAll({ order: [['nombre', 'ASC']] });
-      const guardias = await Guardia.findAll({ order: [['nombre_guardia', 'ASC']] });
-      return res.render('medico/gestionMedico', {
-        medicos, especializaciones, guardias,
-        errorMsg: `El DNI '${dni}' ya está registrado por otro médico.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `El DNI '${dniLimpio}' ya está registrado por otro médico.`);
     }
 
-    const matriculaRepetida = await Medico.findOne({ 
-      where: { nro_matricula, id_medico: { [Op.ne]: id_medico } } 
-    });
     if (matriculaRepetida) {
-      const medicos = await Medico.findAll({ include: [{ model: Guardia, as: 'guardia' }], order: [['id_medico', 'DESC']] });
-      const especializaciones = await Especializacion.findAll({ order: [['nombre', 'ASC']] });
-      const guardias = await Guardia.findAll({ order: [['nombre_guardia', 'ASC']] });
-      return res.render('medico/gestionMedico', {
-        medicos, especializaciones, guardias,
-        errorMsg: `La matrícula '${nro_matricula}' ya pertenece a otro médico.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `La matrícula '${matriculaLimpia}' ya pertenece a otro médico.`);
+    }
+
+    // Validar que el correo no este usado por otro usuario
+    if (emailLimpio) {
+      const filtroEmail = id_usuario
+        ? { email: emailLimpio, id_usuario: { [Op.ne]: id_usuario } }
+        : { email: emailLimpio };
+
+      const emailRepetido = await Usuario.findOne({ where: filtroEmail, transaction: t });
+      if (emailRepetido) {
+        await t.rollback();
+        return renderizarConError(res, `El correo '${emailLimpio}' ya está en uso por otro usuario.`);
+      }
+    }
+
+    let nombreEspecialidad = undefined;
+    if (id_especializacion) {
+      const espObj = await Especializacion.findByPk(parseInt(id_especializacion, 10), { transaction: t });
+      if (espObj) nombreEspecialidad = espObj.nombre;
     }
 
     await Medico.update({
-      nombre,
-      apellido,
-      dni,
-      nro_matricula,
-      id_especializacion: id_especializacion ? parseInt(id_especializacion) : null,
-      id_guardia: id_guardia ? parseInt(id_guardia) : null
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      dni: dniLimpio,
+      nro_matricula: matriculaLimpia,
+      ...(nombreEspecialidad && { especializacion: nombreEspecialidad }),
+      id_especializacion: id_especializacion ? parseInt(id_especializacion, 10) : null,
+      id_guardia: id_guardia ? parseInt(id_guardia, 10) : null
     }, {
-      where: { id_medico }
+      where: { id_medico },
+      transaction: t
     });
 
+    // Actualizar usuario existente 
+    if (id_usuario) {
+      const datosUsuario = {
+        nombre: `Dr. ${nombre.trim()} ${apellido.trim()}`,
+        ...(emailLimpio && { email: emailLimpio })
+      };
+
+      if (passwordLimpia) {
+        if (passwordLimpia.length < 6) {
+          await t.rollback();
+          return renderizarConError(res, 'La nueva contraseña debe tener al menos 6 caracteres.');
+        }
+        datosUsuario.password = await bcrypt.hash(passwordLimpia, 10);
+      }
+
+      await Usuario.update(datosUsuario, { where: { id_usuario }, transaction: t });
+    } else if (emailLimpio) {
+      if (passwordLimpia.length < 6) {
+        await t.rollback();
+        return renderizarConError(res, 'Para habilitar el acceso a un médico existente debés ingresar una contraseña de al menos 6 caracteres.');
+      }
+
+      const rolMedico = await Rol.findOne({ where: { nombre: 'medico' }, transaction: t });
+      const passwordHash = await bcrypt.hash(passwordLimpia, 10);
+
+      await Usuario.create({
+        nombre: `Dr. ${nombre.trim()} ${apellido.trim()}`,
+        email: emailLimpio,
+        password: passwordHash,
+        id_rol: rolMedico ? rolMedico.id_rol : 2
+      }, { transaction: t });
+    }
+
+    await t.commit();
     res.redirect('/medico/GestionMedico?success=1');
   } catch (error) {
-    console.error('Error al actualizar médico:', error);
+    await t.rollback();
+    console.error('Error al actualizar médico y credenciales:', error);
     res.status(500).send('Error interno al editar el médico.');
   }
 };

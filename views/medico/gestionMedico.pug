@@ -4,7 +4,7 @@ block content
   .container-fluid.mt-4.px-4
     h2.mb-3 Gestión de Médicos
 
-    // Cartel de Alerta de Validación (Errores del Backend)
+    // Cartel de Alerta de Validacion(Errores del Backend)
     if errorMsg
       .alert.alert-danger.alert-dismissible.fade.show(role="alert")
         i.bi.bi-exclamation-octagon-fill.me-2
@@ -17,13 +17,13 @@ block content
         .d-flex
           .toast-body
             i.bi.bi-check-circle-fill.me-2
-            | Operación realizada con éxito. El registro médico fue guardado correctamente.
+            | Operación realizada con éxito. Los datos del médico y su acceso fueron guardados.
           button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
     button.btn.btn-primary.mb-4#btnNuevoMedico(data-bs-toggle="modal", data-bs-target="#modalMedico")
       | + Nuevo Médico
 
-    // Tabla de Médicos
+    // Tabla de Medicos
     .table-responsive
       table#tablaMedicos.table.table-striped.table-hover.align-middle
         thead.table-light
@@ -54,12 +54,14 @@ block content
                     data-bs-toggle="modal"
                     data-bs-target="#modalMedico"
                     data-id=medico.id_medico
+                    data-id-usuario=medico.id_usuario || ''
                     data-nombre=medico.nombre
                     data-apellido=medico.apellido
                     data-dni=medico.dni
                     data-matricula=medico.nro_matricula
                     data-especialidad=medico.id_especializacion
                     data-guardia=medico.id_guardia
+                    data-email=medico.email || ''
                   )
                     i.bi.bi-pencil-square.me-1
                     | Editar
@@ -78,16 +80,17 @@ block content
                         i.bi.bi-toggle-off.me-1
                         | Restaurar
 
-  // Modal unico para Registrar / Editar Médico
+  // Modal unico para Registrar / Editar Medico
   .modal.fade#modalMedico(tabindex="-1" aria-hidden="true")
     .modal-dialog
       .modal-content
         .modal-header#modalHeader.bg-primary.text-white
           h5.modal-title#modalTitulo Registrar Nuevo Médico
-          button.btn-close.btn-close-white(type="button" data-bs-dismiss="modal")
+          button.btn-close.btn-close-white#btnCerrarModal(type="button" data-bs-dismiss="modal")
         
         form.needs-validation#formMedico(action="/medico/crear" method="POST" novalidate)
           input(type="hidden" name="id_medico" id="inputIdMedico")
+          input(type="hidden" name="id_usuario" id="inputIdUsuario")
           
           .modal-body
             .row.mb-3
@@ -129,6 +132,23 @@ block content
                       option(value=guardia.id_turno)= guardia.nombre_guardia + " (" + guardia.hora_inicio + " - " + guardia.hora_fin + ")"
                 .invalid-feedback Seleccione un turno.
 
+            // Seccion de Credenciales 
+            #bloqueCredenciales
+              hr.my-3
+              h6.fw-bold.text-primary.mb-3#tituloCredenciales
+                i.bi.bi-shield-lock-fill.me-2
+                | Credenciales de Acceso al Sistema
+              .row.mb-2
+                .col-md-6
+                  label.form-label.fw-bold(for="inputEmail") Correo Electrónico
+                  input.form-control#inputEmail(type="email" name="email" required placeholder="medico@hospital.com")
+                  .invalid-feedback Ingrese un correo válido.
+                .col-md-6
+                  label.form-label.fw-bold(for="inputPassword" id="labelPassword") Contraseña
+                  input.form-control#inputPassword(type="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres")
+                  .invalid-feedback Mínimo 6 caracteres.
+                  small.text-muted.d-none#helpPassword Dejar vacío para mantener la contraseña actual.
+
           .modal-footer
             button.btn.btn-secondary(type="button" data-bs-dismiss="modal") Cerrar
             button.btn.btn-primary(type="submit" id="btnGuardar") Guardar Médico
@@ -136,7 +156,6 @@ block content
 block scripts
   script.
     $(document).ready(function() {
-      // Inicializar DataTable
       $('#tablaMedicos').DataTable({
         language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' }
       });
@@ -153,15 +172,27 @@ block scripts
 
       const modal = document.getElementById('modalMedico');
       modal.addEventListener('show.bs.modal', function (event) {
-        const boton = event.relatedTarget; 
+        const boton = event.relatedTarget;
+        $('#formMedico').removeClass('was-validated');
         
         if (boton.classList.contains('btn-editar')) {
+          const idUsuario = boton.getAttribute('data-id-usuario');
+          const emailActual = boton.getAttribute('data-email');
+
           $('#modalTitulo').text('Editar Médico');
-          $('#modalHeader').removeClass('bg-primary').addClass('bg-warning text-dark');
-          $('.btn-close').removeClass('btn-close-white');
+          $('#modalHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
+          $('#btnCerrarModal').removeClass('btn-close-white');
           $('#formMedico').attr('action', '/medico/editar');
           
+          $('#tituloCredenciales').removeClass('text-primary').addClass('text-dark');
+          $('#labelPassword').text('Nueva Contraseña');
+          $('#inputPassword').prop('required', false).val('').attr('placeholder', 'Sin cambios');
+          $('#helpPassword').removeClass('d-none');
+
+          $('#inputEmail').prop('required', Boolean(idUsuario)).val(emailActual || '');
+
           $('#inputIdMedico').val(boton.getAttribute('data-id'));
+          $('#inputIdUsuario').val(idUsuario || '');
           $('#inputNombre').val(boton.getAttribute('data-nombre'));
           $('#inputApellido').val(boton.getAttribute('data-apellido'));
           $('#inputDni').val(boton.getAttribute('data-dni'));
@@ -171,15 +202,21 @@ block scripts
         } else {
           $('#modalTitulo').text('Registrar Nuevo Médico');
           $('#modalHeader').removeClass('bg-warning text-dark').addClass('bg-primary text-white');
-          $('.btn-close').addClass('bg-close-white');
+          $('#btnCerrarModal').addClass('btn-close-white');
           $('#formMedico').attr('action', '/medico/crear');
           
+          $('#tituloCredenciales').removeClass('text-dark').addClass('text-primary');
+          $('#labelPassword').text('Contraseña');
+          $('#inputEmail').prop('required', true);
+          $('#inputPassword').prop('required', true).attr('placeholder', 'Mínimo 6 caracteres');
+          $('#helpPassword').addClass('d-none');
+
           $('#inputIdMedico').val('');
+          $('#inputIdUsuario').val('');
           $('#formMedico')[0].reset();
         }
       });
 
-      // Validaciones visuales de Bootstrap en el formulario
       (function () {
         'use strict'
         var forms = document.querySelectorAll('.needs-validation')
