@@ -17,7 +17,7 @@ block content
         .d-flex
           .toast-body
             i.bi.bi-check-circle-fill.me-2
-            | Operación realizada con éxito. El registro de enfermería fue guardado correctamente.
+            | Operación realizada con éxito. Los datos del enfermero y su acceso fueron guardados.
           button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
     button.btn.btn-primary.mb-4#btnNuevoEnfermero(data-bs-toggle="modal", data-bs-target="#modalEnfermero")
@@ -50,10 +50,12 @@ block content
                     data-bs-toggle="modal"
                     data-bs-target="#modalEnfermero"
                     data-id=enfermero.id_enfermero
+                    data-id-usuario=enfermero.id_usuario || ''
                     data-nombre=enfermero.nombre
                     data-apellido=enfermero.apellido
                     data-dni=enfermero.dni
                     data-matricula=enfermero.nro_matricula
+                    data-email=enfermero.email || ''
                   )
                     i.bi.bi-pencil-square.me-1
                     | Editar
@@ -78,10 +80,11 @@ block content
       .modal-content
         .modal-header#modalHeader.bg-primary.text-white
           h5.modal-title#modalTitulo Registrar Nuevo Enfermero
-          button.btn-close.btn-close-white(type="button" data-bs-dismiss="modal")
+          button.btn-close.btn-close-white#btnCerrarModal(type="button" data-bs-dismiss="modal")
         
         form.needs-validation#formEnfermero(action="/enfermeria/crear" method="POST" novalidate)
           input(type="hidden" name="id_enfermero" id="inputIdEnfermero")
+          input(type="hidden" name="id_usuario" id="inputIdUsuario")
           
           .modal-body
             .row.mb-3
@@ -103,6 +106,23 @@ block content
                 label.form-label.fw-bold Matrícula
                 input.form-control#inputMatricula(type="text" name="nro_matricula" required)
                 .invalid-feedback Requerido.
+
+            // Sección de Credenciales (visible al crear y al editar)
+            #bloqueCredenciales
+              hr.my-3
+              h6.fw-bold.text-primary.mb-3#tituloCredenciales
+                i.bi.bi-shield-lock-fill.me-2
+                | Credenciales de Acceso al Sistema
+              .row.mb-2
+                .col-md-6
+                  label.form-label.fw-bold(for="inputEmail") Correo Electrónico
+                  input.form-control#inputEmail(type="email" name="email" required placeholder="enfermero@hospital.com")
+                  .invalid-feedback Ingrese un correo válido.
+                .col-md-6
+                  label.form-label.fw-bold(for="inputPassword" id="labelPassword") Contraseña
+                  input.form-control#inputPassword(type="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres")
+                  .invalid-feedback Mínimo 6 caracteres.
+                  small.text-muted.d-none#helpPassword Dejar vacío para mantener la contraseña actual.
 
           .modal-footer
             button.btn.btn-secondary(type="button" data-bs-dismiss="modal") Cerrar
@@ -128,15 +148,28 @@ block scripts
 
       const modal = document.getElementById('modalEnfermero');
       modal.addEventListener('show.bs.modal', function (event) {
-        const boton = event.relatedTarget; 
+        const boton = event.relatedTarget;
+        $('#formEnfermero').removeClass('was-validated');
         
         if (boton.classList.contains('btn-editar')) {
+          const idUsuario = boton.getAttribute('data-id-usuario');
+          const emailActual = boton.getAttribute('data-email');
+
           $('#modalTitulo').text('Editar Enfermero');
-          $('#modalHeader').removeClass('bg-primary').addClass('bg-warning text-dark');
-          $('.btn-close').removeClass('btn-close-white');
+          $('#modalHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
+          $('#btnCerrarModal').removeClass('btn-close-white');
           $('#formEnfermero').attr('action', '/enfermero/editar');
           
+          $('#tituloCredenciales').removeClass('text-primary').addClass('text-dark');
+          $('#labelPassword').text('Nueva Contraseña');
+          $('#inputPassword').prop('required', false).val('').attr('placeholder', 'Sin cambios');
+          $('#helpPassword').removeClass('d-none');
+
+          // Si ya tiene usuario asociado, el email es obligatorio; si es registro antiguo sin cuenta, es opcional
+          $('#inputEmail').prop('required', Boolean(idUsuario)).val(emailActual || '');
+
           $('#inputIdEnfermero').val(boton.getAttribute('data-id'));
+          $('#inputIdUsuario').val(idUsuario || '');
           $('#inputNombre').val(boton.getAttribute('data-nombre'));
           $('#inputApellido').val(boton.getAttribute('data-apellido'));
           $('#inputDni').val(boton.getAttribute('data-dni'));
@@ -144,10 +177,17 @@ block scripts
         } else {
           $('#modalTitulo').text('Registrar Nuevo Enfermero');
           $('#modalHeader').removeClass('bg-warning text-dark').addClass('bg-primary text-white');
-          $('.btn-close').addClass('bg-close-white');
+          $('#btnCerrarModal').addClass('btn-close-white');
           $('#formEnfermero').attr('action', '/enfermeria/crear');
           
+          $('#tituloCredenciales').removeClass('text-dark').addClass('text-primary');
+          $('#labelPassword').text('Contraseña');
+          $('#inputEmail').prop('required', true);
+          $('#inputPassword').prop('required', true).attr('placeholder', 'Mínimo 6 caracteres');
+          $('#helpPassword').addClass('d-none');
+
           $('#inputIdEnfermero').val('');
+          $('#inputIdUsuario').val('');
           $('#formEnfermero')[0].reset();
         }
       });

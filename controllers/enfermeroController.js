@@ -1,7 +1,8 @@
+const bcrypt = require('bcrypt');
 const { 
-  Internacion, Paciente, SignosVitales, HistorialMedico, 
+  sequelize, Internacion, Paciente, SignosVitales, HistorialMedico, 
   CuidadosEnfermeria, Cama, Habitacion, Enfermero,
-  Tratamiento, Medico, Alergia, PacienteAlergia
+  Tratamiento, Medico, Alergia, PacienteAlergia, Usuario, Rol
 } = require('../models');
 const { Op } = require('sequelize');
 
@@ -213,7 +214,7 @@ exports.guardarSignosVitales = async (req, res) => {
   }
 };
 
-// Plan de Cuidados Clínicos
+// Plan de Cuidados Clinicos
 exports.guardarPlanCuidados = async (req, res) => {
   try {
     const { 
@@ -251,12 +252,39 @@ exports.guardarPlanCuidados = async (req, res) => {
   }
 };
 
+// Helper interno para obtener enfermeros junto con su usuario de acceso asociado id rol 3
+const obtenerDatosGestionEnfermero = async () => {
+  const [enfermerosRaw, usuariosEnfermeros] = await Promise.all([
+    Enfermero.findAll({ order: [['id_enfermero', 'DESC']] }),
+    Usuario.findAll({ where: { id_rol: 3 } })
+  ]);
+
+  const enfermeros = enfermerosRaw.map((e) => {
+    const nombreEsperado = `enf. ${e.nombre.trim()} ${e.apellido.trim()}`.toLowerCase();
+    const usuarioAsociado = usuariosEnfermeros.find(
+      (u) => u.nombre && u.nombre.trim().toLowerCase() === nombreEsperado
+    );
+
+    return {
+      ...e.dataValues,
+      id_usuario: usuarioAsociado ? usuarioAsociado.id_usuario : null,
+      email: usuarioAsociado ? usuarioAsociado.email : ''
+    };
+  });
+
+  return enfermeros;
+};
+
+// Helper interno para recargar la vista con mensaje de error
+const renderizarConError = async (res, errorMsg) => {
+  const enfermeros = await obtenerDatosGestionEnfermero();
+  return res.render('enfermeria/gestionEnfermero', { enfermeros, errorMsg });
+};
+
 // Renderizar panel principal del Admin
 exports.getGestionEnfermero = async (req, res) => {
   try {
-    const enfermeros = await Enfermero.findAll({
-      order: [['id_enfermero', 'DESC']]
-    });
+    const enfermeros = await obtenerDatosGestionEnfermero();
 
     res.render('enfermeria/gestionEnfermero', { 
       enfermeros,
@@ -268,83 +296,164 @@ exports.getGestionEnfermero = async (req, res) => {
   }
 };
 
-// Procesar la creación de un nuevo Enfermero 
+// Procesar la creación de un nuevo Enfermero y su Usuario de acceso
 exports.crearEnfermero = async (req, res) => {
+  const t = await sequelize.transaction();
+
   try {
-    const { nombre, apellido, dni, nro_matricula } = req.body;
+    const { nombre, apellido, dni, nro_matricula, email, password } = req.body;
 
-    const existeMatricula = await Enfermero.findOne({ where: { nro_matricula } });
+    if (!nombre || !apellido || !dni || !nro_matricula || !email || !password) {
+      await t.rollback();
+      return renderizarConError(res, 'Todos los campos profesionales y credenciales de acceso son obligatorios.');
+    }
+
+    const emailLimpio = email.trim().toLowerCase();
+    const dniLimpio = dni.trim();
+    const matriculaLimpia = nro_matricula.trim();
+
+    const [existeMatricula, existeDni, existeEmail] = await Promise.all([
+      Enfermero.findOne({ where: { nro_matricula: matriculaLimpia }, transaction: t }),
+      Enfermero.findOne({ where: { dni: dniLimpio }, transaction: t }),
+      Usuario.findOne({ where: { email: emailLimpio }, transaction: t })
+    ]);
+
     if (existeMatricula) {
-      const enfermeros = await Enfermero.findAll({ order: [['id_enfermero', 'DESC']] });
-      return res.render('enfermeria/gestionEnfermero', {
-        enfermeros,
-        errorMsg: `La matrícula '${nro_matricula}' ya está registrada por otro enfermero.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `La matrícula '${matriculaLimpia}' ya está registrada por otro enfermero.`);
     }
 
-    const existeDni = await Enfermero.findOne({ where: { dni } });
     if (existeDni) {
-      const enfermeros = await Enfermero.findAll({ order: [['id_enfermero', 'DESC']] });
-      return res.render('enfermeria/gestionEnfermero', {
-        enfermeros,
-        errorMsg: `El DNI '${dni}' ya pertenece a un enfermero del sistema.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `El DNI '${dniLimpio}' ya pertenece a un enfermero del sistema.`);
     }
 
-    await Enfermero.create({
-      nombre,
-      apellido,
-      dni, 
-      nro_matricula,
-      estado: 'Activo'
-    });
+    if (existeEmail) {
+      await t.rollback();
+      return renderizarConError(res, `El correo '${emailLimpio}' ya está registrado por otro usuario.`);
+    }
 
+    // Crear registro profesional en tabla enfermero
+    await Enfermero.create({
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      dni: dniLimpio, 
+      nro_matricula: matriculaLimpia,
+      estado: 'Activo'
+    }, { transaction: t });
+
+    // Buscar rol enfermero (id_rol = 3) y encriptar contraseña
+    const rolEnfermero = await Rol.findOne({ where: { nombre: 'enfermero' }, transaction: t });
+    const passwordHash = await bcrypt.hash(password.trim(), 10);
+
+    // Crear usuario de acceso en tabla usuarios
+    await Usuario.create({
+      nombre: `Enf. ${nombre.trim()} ${apellido.trim()}`,
+      email: emailLimpio,
+      password: passwordHash,
+      id_rol: rolEnfermero ? rolEnfermero.id_rol : 3
+    }, { transaction: t });
+
+    await t.commit();
     res.redirect('/enfermeria/GestionEnfermero?success=1');
   } catch (error) {
-    console.error('Error al guardar el nuevo enfermero:', error);
+    await t.rollback();
+    console.error('Error al guardar el nuevo enfermero y usuario:', error);
     res.status(500).send('Error interno del servidor al crear el enfermero.');
   }
 };
 
-// Hacer la edición de un Enfermero existente
+// Procesar la edición de un Enfermero existente y sus credenciales de acceso
 exports.editarEnfermero = async (req, res) => {
-  try {
-    const { id_enfermero, nombre, apellido, dni, nro_matricula } = req.body;
+  const t = await sequelize.transaction();
 
-    const dniRepetido = await Enfermero.findOne({ 
-      where: { dni, id_enfermero: { [Op.ne]: id_enfermero } } 
-    });
+  try {
+    const {
+      id_enfermero, id_usuario, nombre, apellido,
+      dni, nro_matricula, email, password
+    } = req.body;
+
+    const dniLimpio = dni.trim();
+    const matriculaLimpia = nro_matricula.trim();
+    const emailLimpio = email ? email.trim().toLowerCase() : '';
+    const passwordLimpia = password ? password.trim() : '';
+
+    const [dniRepetido, matriculaRepetida] = await Promise.all([
+      Enfermero.findOne({ where: { dni: dniLimpio, id_enfermero: { [Op.ne]: id_enfermero } }, transaction: t }),
+      Enfermero.findOne({ where: { nro_matricula: matriculaLimpia, id_enfermero: { [Op.ne]: id_enfermero } }, transaction: t })
+    ]);
+
     if (dniRepetido) {
-      const enfermeros = await Enfermero.findAll({ order: [['id_enfermero', 'DESC']] });
-      return res.render('enfermeria/gestionEnfermero', {
-        enfermeros,
-        errorMsg: `El DNI '${dni}' ya está registrado por otro enfermero.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `El DNI '${dniLimpio}' ya está registrado por otro enfermero.`);
     }
 
-    const matriculaRepetida = await Enfermero.findOne({ 
-      where: { nro_matricula, id_enfermero: { [Op.ne]: id_enfermero } } 
-    });
     if (matriculaRepetida) {
-      const enfermeros = await Enfermero.findAll({ order: [['id_enfermero', 'DESC']] });
-      return res.render('enfermeria/gestionEnfermero', {
-        enfermeros,
-        errorMsg: `La matrícula '${nro_matricula}' ya pertenece a otro enfermero.`
-      });
+      await t.rollback();
+      return renderizarConError(res, `La matrícula '${matriculaLimpia}' ya pertenece a otro enfermero.`);
+    }
+
+    // Validar que el correo no este en uso por otro usuario
+    if (emailLimpio) {
+      const filtroEmail = id_usuario
+        ? { email: emailLimpio, id_usuario: { [Op.ne]: id_usuario } }
+        : { email: emailLimpio };
+
+      const emailRepetido = await Usuario.findOne({ where: filtroEmail, transaction: t });
+      if (emailRepetido) {
+        await t.rollback();
+        return renderizarConError(res, `El correo '${emailLimpio}' ya está en uso por otro usuario.`);
+      }
     }
 
     await Enfermero.update({
-      nombre,
-      apellido,
-      dni,
-      nro_matricula
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      dni: dniLimpio,
+      nro_matricula: matriculaLimpia
     }, {
-      where: { id_enfermero }
+      where: { id_enfermero },
+      transaction: t
     });
 
+    // Actualizar usuario existente o crearlo si el enfermero antiguo aun no tenía cuenta
+    if (id_usuario) {
+      const datosUsuario = {
+        nombre: `Enf. ${nombre.trim()} ${apellido.trim()}`,
+        ...(emailLimpio && { email: emailLimpio })
+      };
+
+      if (passwordLimpia) {
+        if (passwordLimpia.length < 6) {
+          await t.rollback();
+          return renderizarConError(res, 'La nueva contraseña debe tener al menos 6 caracteres.');
+        }
+        datosUsuario.password = await bcrypt.hash(passwordLimpia, 10);
+      }
+
+      await Usuario.update(datosUsuario, { where: { id_usuario }, transaction: t });
+    } else if (emailLimpio) {
+      if (passwordLimpia.length < 6) {
+        await t.rollback();
+        return renderizarConError(res, 'Para habilitar el acceso a un enfermero existente debés ingresar una contraseña de al menos 6 caracteres.');
+      }
+
+      const rolEnfermero = await Rol.findOne({ where: { nombre: 'enfermero' }, transaction: t });
+      const passwordHash = await bcrypt.hash(passwordLimpia, 10);
+
+      await Usuario.create({
+        nombre: `Enf. ${nombre.trim()} ${apellido.trim()}`,
+        email: emailLimpio,
+        password: passwordHash,
+        id_rol: rolEnfermero ? rolEnfermero.id_rol : 3
+      }, { transaction: t });
+    }
+
+    await t.commit();
     res.redirect('/enfermeria/GestionEnfermero?success=1');
   } catch (error) {
-    console.error('Error al actualizar enfermero:', error);
+    await t.rollback();
+    console.error('Error al actualizar enfermero y credenciales:', error);
     res.status(500).send('Error interno al editar el enfermero.');
   }
 };
