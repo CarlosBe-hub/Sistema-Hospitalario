@@ -40,6 +40,8 @@ block content
                 .p-3.mb-3.border.rounded.bg-white
                   small.text-muted.float-end #{new Date(diag.fecha).toLocaleString('es-AR')}
                   strong Evolución / Diagnóstico:
+                  if diag.Medico
+                    small.text-muted.d-block.mb-1 Profesional: Dr/a. #{diag.Medico.nombre} #{diag.Medico.apellido}
                   p #{diag.descripcion}
                   if diag.pruebas_solicitadas && diag.pruebas_solicitadas !== 'Ninguna'
                     span.badge.bg-info.text-dark Pruebas: #{diag.pruebas_solicitadas}
@@ -54,6 +56,8 @@ block content
               each trat in internacion.Tratamientos
                 .p-3.mb-3.border.rounded.bg-white
                   small.text-muted.float-end #{new Date(trat.fecha_indicacion).toLocaleString('es-AR')}
+                  if trat.Medico
+                    small.text-muted.d-block.mb-1 Indicado por: Dr/a. #{trat.Medico.nombre} #{trat.Medico.apellido}
                   p
                     strong Medicación: 
                     | #{trat.medicamentos_dosis || 'Sin cambios'}
@@ -77,6 +81,7 @@ block content
                     th P.A.
                     th F.C.
                     th Temp
+                    th Enfermero
                 tbody
                   if internacion.SignosVitales && internacion.SignosVitales.length > 0
                     each sv in internacion.SignosVitales
@@ -85,9 +90,10 @@ block content
                         td #{sv.presion_arterial || 'N/D'}
                         td #{sv.frecuencia_cardiaca ? sv.frecuencia_cardiaca + ' lpm' : 'N/D'}
                         td #{sv.temperatura ? sv.temperatura + ' °C' : 'N/D'}
+                        td #{sv.Enfermero ? sv.Enfermero.nombre + ' ' + sv.Enfermero.apellido : 'Enfermería'}
                   else
                     tr
-                      td.text-center(colspan="4") Sin registros de enfermería.
+                      td.text-center(colspan="5") Sin registros de enfermería.
 
     if internacion.AltaMedica
       .card.shadow.border-success.border-3
