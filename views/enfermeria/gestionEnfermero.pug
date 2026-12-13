@@ -4,7 +4,7 @@ block content
   .container-fluid.mt-4.px-4
     h2.mb-3 Gestión de Enfermeros
 
-    // Cartel de Alerta de Validación (Errores del Backend)
+    // Cartel de Alerta de Validacion 
     if errorMsg
       .alert.alert-danger.alert-dismissible.fade.show(role="alert")
         i.bi.bi-exclamation-octagon-fill.me-2
@@ -60,7 +60,7 @@ block content
                     i.bi.bi-pencil-square.me-1
                     | Editar
                   
-                  form(method="POST" action="/enfermero/cambiar-estado" style="display:inline;")
+                  form(method="POST" action="/enfermeria/cambiar-estado" style="display:inline;")
                     input(type="hidden" name="_method" value="PATCH")
                     input(type="hidden" name="id_enfermero" value=enfermero.id_enfermero)
                     if enfermero.estado === 'Activo'
@@ -158,7 +158,7 @@ block scripts
           $('#modalTitulo').text('Editar Enfermero');
           $('#modalHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
           $('#btnCerrarModal').removeClass('btn-close-white');
-          $('#formEnfermero').attr('action', '/enfermero/editar');
+          $('#formEnfermero').attr('action', '/enfermeria/editar');
           
           $('#tituloCredenciales').removeClass('text-primary').addClass('text-dark');
           $('#labelPassword').text('Nueva Contraseña');

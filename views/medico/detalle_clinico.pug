@@ -144,6 +144,7 @@ block content
             thead.table-secondary
               tr
                 th Fecha / Hora
+                th Enfermero
                 th Presión Art.
                 th Frec. Cardíaca
                 th Frec. Resp.
@@ -154,6 +155,7 @@ block content
                 each sv in internacion.SignosVitales
                   tr
                     td #{new Date(sv.fecha_hora).toLocaleString('es-AR')}
+                    td #{sv.Enfermero ? sv.Enfermero.nombre + ' ' + sv.Enfermero.apellido : 'Enfermería'}
                     td #{sv.presion_arterial || 'N/D'}
                     td #{sv.frecuencia_cardiaca ? sv.frecuencia_cardiaca + ' lpm' : 'N/D'}
                     td #{sv.frecuencia_respiratoria ? sv.frecuencia_respiratoria + ' rpm' : 'N/D'}
@@ -161,7 +163,7 @@ block content
                     td #{sv.aspecto_general || 'Sin observaciones de aspecto.'}
               else
                 tr
-                  td.text-center(colspan="6") Enfermería no ha tomado signos vitales para esta internación.
+                  td.text-center(colspan="7") Enfermería no ha tomado signos vitales para esta internación.
 
       // PROCEDER AL ALTA HOSPITALARIA
       .tab-pane.fade#alta(role="tabpanel")

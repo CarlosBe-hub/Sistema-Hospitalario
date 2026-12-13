@@ -1,11 +1,45 @@
 const bcrypt = require('bcrypt');
 const { 
   sequelize, Internacion, Paciente, Diagnostico, Tratamiento, 
-  AltaMedica, SignosVitales, Cama, Habitacion, Medico, 
+  AltaMedica, SignosVitales, Cama, Habitacion, Medico, Enfermero,
   Especializacion, Guardia, Alergia, PacienteAlergia, Admision,
   HistorialMedico, CuidadosEnfermeria, Usuario, Rol
 } = require('../models');
 const { Op } = require('sequelize');
+
+// Helper interno para resolver el id_medico real desde la sesion activa
+const resolverIdMedico = async (req, res) => {
+  const userSession = res.locals.user || req.user;
+  if (userSession) {
+    const idUsuario = userSession.id_usuario || userSession.id;
+    let nombreUsuario = userSession.nombre || '';
+
+    if (idUsuario) {
+      const usuarioDb = await Usuario.findByPk(idUsuario);
+      if (usuarioDb && usuarioDb.nombre) {
+        nombreUsuario = usuarioDb.nombre;
+      }
+    }
+
+    const nombreLimpio = nombreUsuario.replace(/^dr(a)?\.\s*/i, '').trim().toLowerCase();
+    if (nombreLimpio) {
+      const medicos = await Medico.findAll();
+      const medicoMatch = medicos.find(
+        (m) => `${m.nombre.trim()} ${m.apellido.trim()}`.toLowerCase() === nombreLimpio
+      );
+      if (medicoMatch) {
+        return medicoMatch.id_medico;
+      }
+    }
+  }
+
+  if (req.body.id_medico) {
+    return parseInt(req.body.id_medico, 10);
+  }
+
+  const medicoDefault = await Medico.findOne({ order: [['id_medico', 'ASC']] });
+  return medicoDefault ? medicoDefault.id_medico : 1;
+};
 
 // Mostrar panel principal con pacientes internados
 exports.vistaPacientesInternados = async (req, res) => {
@@ -50,9 +84,9 @@ exports.detallePaciente = async (req, res) => {
             }
           ]
         },
-        { model: SignosVitales }, 
+        { model: SignosVitales, include: [{ model: Enfermero }] }, 
         { model: HistorialMedico },
-        { model: CuidadosEnfermeria },
+        { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
         { model: Diagnostico, include: [{ model: Medico }] },
         { model: Tratamiento, include: [{ model: Medico }] },
         { 
@@ -83,9 +117,10 @@ exports.detallePaciente = async (req, res) => {
 // Guardar Evaluación Médica y Diagnostico
 exports.guardarDiagnostico = async (req, res) => {
   try {
-    const { id_internacion, id_paciente, id_medico, descripcion, pruebas_solicitadas } = req.body;
+    const { id_internacion, id_paciente, descripcion, pruebas_solicitadas } = req.body;
+    const idMedicoReal = await resolverIdMedico(req, res);
 
-    if (!id_internacion || !id_paciente || !id_medico || !descripcion || !descripcion.trim()) {
+    if (!id_internacion || !id_paciente || !idMedicoReal || !descripcion || !descripcion.trim()) {
       return res.status(400).json({ error: 'Faltan datos obligatorios para registrar el diagnóstico.' });
     }
 
@@ -97,9 +132,9 @@ exports.guardarDiagnostico = async (req, res) => {
     const nuevoDiagnostico = await Diagnostico.create({
       id_internacion,
       id_paciente, 
-      id_medico,
+      id_medico: idMedicoReal,
       descripcion: descripcion.trim(),
-      pruebas_solicitadas: pruebas_solicitadas ? pruebas_solicitadas.trim() : 'Ninguna',
+      pruebas_solicitadas: pruebas_solicitadas && pruebas_solicitadas.trim() ? pruebas_solicitadas.trim() : 'Ninguna',
       fecha: new Date() 
     });
 
@@ -117,11 +152,12 @@ exports.guardarDiagnostico = async (req, res) => {
 exports.guardarTratamiento = async (req, res) => {
   try {
     const { 
-      id_internacion, id_medico, terapias_procedimientos, 
+      id_internacion, terapias_procedimientos, 
       medicamentos_dosis, control_dolor, observaciones_evolucion 
     } = req.body;
+    const idMedicoReal = await resolverIdMedico(req, res);
 
-    if (!id_internacion || !id_medico) {
+    if (!id_internacion || !idMedicoReal) {
       return res.status(400).json({ error: 'Faltan datos obligatorios para indicar el tratamiento.' });
     }
 
@@ -132,7 +168,7 @@ exports.guardarTratamiento = async (req, res) => {
 
     const nuevoTratamiento = await Tratamiento.create({
       id_internacion,
-      id_medico,
+      id_medico: idMedicoReal,
       terapias_procedimientos: terapias_procedimientos || null,
       medicamentos_dosis: medicamentos_dosis || null,
       control_dolor: control_dolor || null,
@@ -154,11 +190,12 @@ exports.guardarTratamiento = async (req, res) => {
 exports.darAlta = async (req, res) => {
   try {
     const { 
-      id_internacion, id_medico, instrucciones_cuidado, 
+      id_internacion, instrucciones_cuidado, 
       recetas_medicas, recomendaciones_seguimiento 
     } = req.body;
+    const idMedicoReal = await resolverIdMedico(req, res);
 
-    if (!id_internacion || !id_medico) {
+    if (!id_internacion || !idMedicoReal) {
       return res.status(400).json({ error: 'Faltan datos obligatorios para proceder con el alta.' });
     }
 
@@ -175,7 +212,7 @@ exports.darAlta = async (req, res) => {
 
     const nuevaAlta = await AltaMedica.create({
       id_internacion,
-      id_medico,              
+      id_medico: idMedicoReal,              
       fecha_salida: new Date(), 
       estado: 'Finalizado',     
       instrucciones_cuidados: todasLasInstrucciones
@@ -244,9 +281,9 @@ exports.detalleHistorial = async (req, res) => {
           model: AltaMedica,
           include: [{ model: Medico }]
         },
-        { model: SignosVitales },
+        { model: SignosVitales, include: [{ model: Enfermero }] },
         { model: HistorialMedico },
-        { model: CuidadosEnfermeria },
+        { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
         { model: Diagnostico, include: [{ model: Medico }] },
         { model: Tratamiento, include: [{ model: Medico }] },
         { 
@@ -273,7 +310,7 @@ exports.detalleHistorial = async (req, res) => {
   }
 };
 
-// Helper interno para obtener medicos junto con su usuario de acceso asociado
+// Helper interno para obtener medicos 
 const obtenerDatosGestionMedico = async () => {
   const [medicosRaw, especializaciones, guardias, usuariosMedicos] = await Promise.all([
     Medico.findAll({

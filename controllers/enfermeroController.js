@@ -6,6 +6,40 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 
+// Helper interno para resolver el id_enfermero real desde la sesión activa
+const resolverIdEnfermero = async (req, res) => {
+  const userSession = res.locals.user || req.user;
+  if (userSession) {
+    const idUsuario = userSession.id_usuario || userSession.id;
+    let nombreUsuario = userSession.nombre || '';
+
+    if (idUsuario) {
+      const usuarioDb = await Usuario.findByPk(idUsuario);
+      if (usuarioDb && usuarioDb.nombre) {
+        nombreUsuario = usuarioDb.nombre;
+      }
+    }
+
+    const nombreLimpio = nombreUsuario.replace(/^enf\.\s*/i, '').trim().toLowerCase();
+    if (nombreLimpio) {
+      const enfermeros = await Enfermero.findAll();
+      const enfermeroMatch = enfermeros.find(
+        (e) => `${e.nombre.trim()} ${e.apellido.trim()}`.toLowerCase() === nombreLimpio
+      );
+      if (enfermeroMatch) {
+        return enfermeroMatch.id_enfermero;
+      }
+    }
+  }
+
+  if (req.body.id_enfermero) {
+    return parseInt(req.body.id_enfermero, 10);
+  }
+
+  const enfermeroDefault = await Enfermero.findOne({ order: [['id_enfermero', 'ASC']] });
+  return enfermeroDefault ? enfermeroDefault.id_enfermero : 1;
+};
+
 // Mostrar panel con pacientes internados
 exports.vistaPacientesInternados = async (req, res) => {
   try {
@@ -48,8 +82,8 @@ exports.detallePaciente = async (req, res) => {
           ]
         },
         { model: HistorialMedico },
-        { model: SignosVitales },
-        { model: CuidadosEnfermeria },
+        { model: SignosVitales, include: [{ model: Enfermero }] },
+        { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
         { 
           model: Tratamiento,
           include: [{ model: Medico }]
@@ -115,12 +149,13 @@ exports.guardarAlergiaPaciente = async (req, res) => {
 exports.guardarHistorial = async (req, res) => {
   try {
     const { 
-      id_internacion, id_paciente, id_enfermero, enfermedades_previas, 
+      id_internacion, id_paciente, enfermedades_previas, 
       cirugias, alergias, medicamentos_actuales, antecedentes_familiares,
       motivo_internacion, sintomas_principales
     } = req.body;
+    const idEnfermeroReal = await resolverIdEnfermero(req, res);
 
-    if (!id_internacion || !id_paciente || !id_enfermero) {
+    if (!id_internacion || !id_paciente || !idEnfermeroReal) {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
     }
 
@@ -132,7 +167,7 @@ exports.guardarHistorial = async (req, res) => {
     const nuevoHistorial = await HistorialMedico.create({
       id_internacion,
       id_paciente, 
-      id_enfermero,
+      id_enfermero: idEnfermeroReal,
       enfermedades_previas,
       cirugias,
       alergias,
@@ -159,12 +194,13 @@ exports.guardarHistorial = async (req, res) => {
 exports.guardarSignosVitales = async (req, res) => {
   try {
     const { 
-      id_internacion, id_paciente, id_enfermero, presion_arterial, 
+      id_internacion, id_paciente, presion_arterial, 
       frecuencia_cardiaca, frecuencia_respiratoria, temperatura, 
       aspecto_general 
     } = req.body;
+    const idEnfermeroReal = await resolverIdEnfermero(req, res);
 
-    if (!id_internacion || !id_enfermero) {
+    if (!id_internacion || !idEnfermeroReal) {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
     }
 
@@ -195,7 +231,7 @@ exports.guardarSignosVitales = async (req, res) => {
     const nuevosSignos = await SignosVitales.create({
       id_internacion,
       id_paciente, 
-      id_enfermero,
+      id_enfermero: idEnfermeroReal,
       presion_arterial: presion_arterial.trim(),
       frecuencia_cardiaca: fc,
       frecuencia_respiratoria: fr,
@@ -218,11 +254,12 @@ exports.guardarSignosVitales = async (req, res) => {
 exports.guardarPlanCuidados = async (req, res) => {
   try {
     const { 
-      id_internacion, id_paciente, id_enfermero, plan_cuidados, 
+      id_internacion, id_paciente, plan_cuidados, 
       intervenciones, medicamentos_administrados, observaciones 
     } = req.body;
+    const idEnfermeroReal = await resolverIdEnfermero(req, res);
 
-    if (!id_internacion || !id_paciente || !id_enfermero || !plan_cuidados || !plan_cuidados.trim()) {
+    if (!id_internacion || !id_paciente || !idEnfermeroReal || !plan_cuidados || !plan_cuidados.trim()) {
       return res.status(400).json({ error: 'Faltan datos obligatorios.' });
     }
 
@@ -234,7 +271,7 @@ exports.guardarPlanCuidados = async (req, res) => {
     const nuevoCuidado = await CuidadosEnfermeria.create({
       id_internacion,
       id_paciente,
-      id_enfermero,
+      id_enfermero: idEnfermeroReal,
       plan_cuidados: plan_cuidados.trim(),
       intervenciones,
       medicamentos_administrados,
@@ -342,7 +379,7 @@ exports.crearEnfermero = async (req, res) => {
       estado: 'Activo'
     }, { transaction: t });
 
-    // Buscar rol enfermero (id_rol = 3) y encriptar contraseña
+    // Buscar rol enfermero encriptar contraseña
     const rolEnfermero = await Rol.findOne({ where: { nombre: 'enfermero' }, transaction: t });
     const passwordHash = await bcrypt.hash(password.trim(), 10);
 
@@ -416,7 +453,7 @@ exports.editarEnfermero = async (req, res) => {
       transaction: t
     });
 
-    // Actualizar usuario existente o crearlo si el enfermero antiguo aun no tenía cuenta
+    // Actualizar usuario existente o crearlo si el enfermero antiguo aun no tenia cuenta
     if (id_usuario) {
       const datosUsuario = {
         nombre: `Enf. ${nombre.trim()} ${apellido.trim()}`,

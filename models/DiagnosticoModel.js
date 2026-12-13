@@ -15,6 +15,10 @@ Diagnostico.init({
     type: DataTypes.TEXT,
     allowNull: false
   },
+  pruebas_solicitadas: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
   fecha: {
     type: DataTypes.DATE,
     allowNull: false
