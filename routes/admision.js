@@ -5,6 +5,9 @@ const admisionController = require('../controllers/admisionController');
 // Mostrar vista principal con tabla + modal
 router.get('/', admisionController.vistaListado);
 
+// Buscar paciente por DNI (AJAX)
+router.get('/buscar-paciente/:dni', admisionController.buscarPacientePorDNI);
+
 // Guardar nueva admisión (POST desde el formulario)
 router.post('/guardar', admisionController.guardarAdmision);
 
@@ -13,8 +16,5 @@ router.put('/:id', admisionController.actualizarAdmision);
 
 // Dar de baja una admisión (cambiar estado a cancelado)
 router.put('/:id/cancelar', admisionController.darDeBajaAdmision);
-
-// Buscar paciente por DNI (AJAX)
-router.get('/buscar-paciente/:dni', admisionController.buscarPacientePorDNI);
 
 module.exports = router;

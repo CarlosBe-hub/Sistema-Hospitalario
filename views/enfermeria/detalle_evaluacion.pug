@@ -1,6 +1,22 @@
 extends ../layout
 
 block content
+  // Notificaciones Toast (Verde y Rojo)
+  .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
+    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-check-circle-fill.me-2
+          span#toastMensajeTexto Operación realizada con éxito.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+
+    #toastError.toast.align-items-center.text-white.bg-danger.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-exclamation-octagon-fill.me-2
+          span#toastErrorTexto Ocurrió un error inesperado.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+
   .container.mt-4
     .d-flex.justify-content-between.align-items-center.mb-4
       h2 
@@ -83,10 +99,11 @@ block content
             input.form-control(type="text", name="aspecto_general", placeholder="Color de piel, nivel de consciencia, etc.", value=ultimoControl.aspecto_general, readonly=ultimoControl.id_signos)
           
           if !ultimoControl.id_signos
-            button.btn.btn-primary(type="submit") Guardar Signos Vitales
-          div#msgSignos.mt-2
+            button.btn.btn-primary.fw-bold(type="submit")
+              i.bi.bi-check2-circle.me-1
+              | Guardar Signos Vitales
 
-      // Historial Medico Inicial
+      // Historial Médico Inicial
       .tab-pane.fade#historial(role="tabpanel")
         - var hClinico = (internacion.HistorialMedicos && internacion.HistorialMedicos.length > 0) ? internacion.HistorialMedicos[0] : {}
         if hClinico.id_historialmedico
@@ -124,8 +141,9 @@ block content
               input.form-control(type="text", name="antecedentes_familiares", placeholder="Ej: Hipertensión, diabetes...", value=hClinico.antecedentes_familiares, readonly=hClinico.id_historialmedico)
 
           if !hClinico.id_historialmedico
-            button.btn.btn-primary(type="submit") Guardar Historial Médico
-          div#msgHistorial.mt-2
+            button.btn.btn-primary.fw-bold(type="submit")
+              i.bi.bi-check2-circle.me-1
+              | Guardar Historial Médico
 
       // Alergias
       .tab-pane.fade#alergias(role="tabpanel")
@@ -153,7 +171,6 @@ block content
               button.btn.btn-danger.w-100.fw-bold(type="submit")
                 i.bi.bi-plus-circle.me-1
                 | Agregar
-          div#msgAlergia.mt-2
 
         h5 Alergias Registradas del Paciente
         .table-responsive
@@ -186,7 +203,7 @@ block content
 
       // Plan de Cuidados
       .tab-pane.fade#cuidados(role="tabpanel")
-        // Indicaciones Médicas vigentes (Solo lectura para que el enfermero sepa qué administrar)
+        // Indicaciones Médicas vigentes (Solo lectura)
         h5.text-primary.mb-2
           i.bi.bi-clipboard2-pulse.me-1
           | Indicaciones Médicas Vigentes (Solo Lectura)
@@ -203,7 +220,7 @@ block content
               if internacion.Tratamientos && internacion.Tratamientos.length > 0
                 each trat in internacion.Tratamientos
                   tr
-                    td #{new Date(trat.fecha_indicacion).toLocaleString('es-AR')}
+                    td #{new Date(trat.fecha_indicacion).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\ba\.?\s*m\.?/i, 'AM').replace(/\bp\.?\s*m\.?/i, 'PM')}
                     td #{trat.Medico ? trat.Medico.nombre + ' ' + trat.Medico.apellido : 'Médico de Guardia'}
                     td.fw-bold #{trat.medicamentos_dosis || '-'}
                     td #{trat.terapias_procedimientos || '-'}
@@ -239,9 +256,9 @@ block content
           button.btn.btn-primary.fw-bold(type="submit")
             i.bi.bi-check2-circle.me-1
             | Registrar Cuidado de Enfermería
-          div#msgCuidados.mt-2
 
         h5 Historial de Cuidados Realizados
+        - const listaCuidados = internacion.CuidadosEnfermeria || internacion.CuidadosEnfermerias || []
         .table-responsive
           table.table.table-bordered.table-striped.mt-2
             thead.table-dark
@@ -252,10 +269,10 @@ block content
                 th Medicación Administrada
                 th Observaciones
             tbody
-              if internacion.CuidadosEnfermerias && internacion.CuidadosEnfermerias.length > 0
-                each cuid in internacion.CuidadosEnfermerias
+              if listaCuidados.length > 0
+                each cuid in listaCuidados
                   tr
-                    td #{cuid.fecha ? new Date(cuid.fecha).toLocaleString('es-AR') : '-'}
+                    td #{cuid.fecha ? new Date(cuid.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\ba\.?\s*m\.?/i, 'AM').replace(/\bp\.?\s*m\.?/i, 'PM') : '-'}
                     td #{cuid.plan_cuidados}
                     td #{cuid.intervenciones || '-'}
                     td.fw-bold #{cuid.medicamentos_administrados || '-'}
@@ -266,7 +283,31 @@ block content
 
 block scripts
   script.
+    function dispararToast(mensaje) {
+      $('#toastMensajeTexto').text(mensaje);
+      const toastElement = document.getElementById('toastSuccess');
+      const bsToast = new bootstrap.Toast(toastElement, { delay: 4000 });
+      bsToast.show();
+    }
+
+    function mostrarErrorAlerta(mensaje) {
+      $('#toastErrorTexto').text(mensaje);
+      const errorElement = document.getElementById('toastError');
+      const bsToast = new bootstrap.Toast(errorElement, { delay: 4500 });
+      bsToast.show();
+    }
+
     $(document).ready(function() {
+      // Restaurar pestaña activa tras recargar
+      const tabGuardada = sessionStorage.getItem('tabEvaluacionEnfermeria');
+      if (tabGuardada) {
+        const triggerEl = document.querySelector(`#evaluacionTabs button[data-bs-target="${tabGuardada}"]`);
+        if (triggerEl) {
+          new bootstrap.Tab(triggerEl).show();
+        }
+        sessionStorage.removeItem('tabEvaluacionEnfermeria');
+      }
+
       // Signos Vitales
       $('#formSignos').on('submit', function(e) {
         e.preventDefault();
@@ -276,13 +317,14 @@ block scripts
           method: 'POST',
           data: form.serialize(),
           success: function(res) {
-            $('#msgSignos').html('<div class="alert alert-success">' + (res.mensaje || 'Signos vitales registrados correctamente.') + '</div>');
+            dispararToast(res.mensaje || 'Signos vitales registrados correctamente.');
             form.find('button[type="submit"]').remove();
             form.find('input').attr('readonly', true);
+            $('#signos h5').removeClass().addClass('text-success').text('Signos Vitales Registrados');
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar los signos vitales.';
-            $('#msgSignos').html('<div class="alert alert-danger">' + err + '</div>');
+            mostrarErrorAlerta(err);
           }
         });
       });
@@ -296,13 +338,14 @@ block scripts
           method: 'POST',
           data: form.serialize(),
           success: function(res) {
-            $('#msgHistorial').html('<div class="alert alert-success">' + (res.mensaje || 'Historial médico inicial registrado correctamente.') + '</div>');
+            dispararToast(res.mensaje || 'Historial médico inicial registrado correctamente.');
             form.find('button[type="submit"]').remove();
             form.find('input, textarea').attr('readonly', true);
+            $('#historial h5').removeClass().addClass('text-success').text('Historial Clínico de Ingreso Registrado');
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar el historial médico.';
-            $('#msgHistorial').html('<div class="alert alert-danger">' + err + '</div>');
+            mostrarErrorAlerta(err);
           }
         });
       });
@@ -316,12 +359,13 @@ block scripts
           method: 'POST',
           data: form.serialize(),
           success: function(res) {
-            $('#msgAlergia').html('<div class="alert alert-success">' + res.mensaje + '</div>');
+            dispararToast(res.mensaje || 'Alergia registrada correctamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#alergias');
             setTimeout(() => { window.location.reload(); }, 1000);
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al registrar la alergia.';
-            $('#msgAlergia').html('<div class="alert alert-danger">' + err + '</div>');
+            mostrarErrorAlerta(err);
           }
         });
       });
@@ -335,12 +379,13 @@ block scripts
           method: 'POST',
           data: form.serialize(),
           success: function(res) {
-            $('#msgCuidados').html('<div class="alert alert-success">' + (res.mensaje || 'Plan de cuidados registrado exitosamente.') + '</div>');
+            dispararToast(res.mensaje || 'Plan de cuidados registrado exitosamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#cuidados');
             setTimeout(() => { window.location.reload(); }, 1000);
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar el plan de cuidados.';
-            $('#msgCuidados').html('<div class="alert alert-danger">' + err + '</div>');
+            mostrarErrorAlerta(err);
           }
         });
       });

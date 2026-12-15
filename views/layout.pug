@@ -145,6 +145,79 @@ html
   script(src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js")
   script(src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js")
 
+  // Formateo global de Fecha y Hora (AM / PM) en todas las tablas DataTables
+  script.
+    (function () {
+      function convertirTextoAMPM(texto) {
+        if (!texto || typeof texto !== 'string') return texto;
+
+        let resultado = texto;
+
+        // Normaliza am / pm generados por toLocaleString()
+        resultado = resultado
+          .replace(/\ba\.?\s*m\.?\b/gi, 'AM')
+          .replace(/\bp\.?\s*m\.?\b/gi, 'PM');
+
+        // Convierte formato ISO / MySQL
+        resultado = resultado.replace(
+          /\b(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?Z?\b/g,
+          function (match) {
+            const fecha = new Date(match);
+            if (isNaN(fecha.getTime())) return match;
+            const dia = String(fecha.getDate()).padStart(2, '0');
+            const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+            const anio = fecha.getFullYear();
+            let horas = fecha.getHours();
+            const minutos = String(fecha.getMinutes()).padStart(2, '0');
+            const periodo = horas >= 12 ? 'PM' : 'AM';
+            horas = horas % 12 || 12;
+            return `${dia}/${mes}/${anio} ${String(horas).padStart(2, '0')}:${minutos} ${periodo}`;
+          }
+        );
+
+        // Convierte formato local 24hs
+        resultado = resultado.replace(
+          /\b(\d{1,2}\/\d{1,2}\/\d{2,4})[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*hs\.?)?\b(?!\s*(?:AM|PM))/gi,
+          function (_, fechaParte, hStr, minutos) {
+            let horas = parseInt(hStr, 10);
+            const periodo = horas >= 12 ? 'PM' : 'AM';
+            horas = horas % 12 || 12;
+            return `${fechaParte} ${String(horas).padStart(2, '0')}:${minutos} ${periodo}`;
+          }
+        );
+
+        return resultado;
+      }
+
+      function formatearCeldasTabla(contenedor) {
+        $(contenedor).find('tbody td').each(function () {
+          const walker = document.createTreeWalker(this, NodeFilter.SHOW_TEXT, null);
+          let nodo;
+          while ((nodo = walker.nextNode())) {
+            if (nodo.parentElement && nodo.parentElement.closest('button, a, input, select, textarea')) {
+              continue;
+            }
+            const nuevoTexto = convertirTextoAMPM(nodo.nodeValue);
+            if (nuevoTexto !== nodo.nodeValue) {
+              nodo.nodeValue = nuevoTexto;
+            }
+          }
+        });
+      }
+
+      // Se dispara automáticamente cada vez que cualquier DataTable dibuja, pagina, filtra o ordena
+      $(document).on('draw.dt', function (e) {
+        formatearCeldasTabla(e.target);
+      });
+
+      // Respaldo inicial al cargar el DOM
+      $(function () {
+        $('table').each(function () {
+          formatearCeldasTabla(this);
+        });
+      });
+    })();
+
   if user
     script.
       function cerrarBienvenida() {

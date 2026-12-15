@@ -1,10 +1,9 @@
-const { Paciente, Admision, MotivoAdmision } = require('../models');
+const { Paciente, Admision, MotivoAdmision, Internacion } = require('../models');
 const { Op } = require('sequelize');
 
 // Mostrar tabla de admisiones + modal
 exports.vistaListado = async (req, res) => {
   try {
-    const pacientes = await Paciente.findAll();
     const admisiones = await Admision.findAll({
       include: [
         { model: Paciente, as: 'paciente' },
@@ -22,7 +21,7 @@ exports.vistaListado = async (req, res) => {
 
     const motivos = await MotivoAdmision.findAll();
 
-    res.render('pacientes/admision', { pacientes, admisiones, admisionesActivasJS, motivos });
+    res.render('pacientes/admision', { admisiones, admisionesActivasJS, motivos });
   } catch (error) {
     console.error('Error al mostrar admisiones:', error);
     res.status(500).json({ error: 'Error al cargar las admisiones' });
@@ -43,7 +42,7 @@ exports.guardarAdmision = async (req, res) => {
       return res.status(400).json({ error: 'El paciente seleccionado no existe.' });
     }
 
-    if (paciente.estado.toLowerCase() === 'inactivo') {
+    if (paciente.estado && paciente.estado.toLowerCase() === 'inactivo') {
       return res.status(400).json({
         error: 'No se puede realizar la admisión. El paciente está inactivo.',
         pacienteInactivo: true
@@ -81,18 +80,16 @@ exports.guardarAdmision = async (req, res) => {
       estado: 'activo'
     });
 
-    const pacienteCompleto = await Paciente.findByPk(id_paciente);
-
     res.status(200).json({
-      mensaje: 'Admision registrada correctamente.',
+      mensaje: 'Admisión registrada correctamente.',
       admision: {
         id_admision: nuevaAdmision.id_admision,
         fecha_admision: nuevaAdmision.fecha_admision,
         id_motivo: nuevaAdmision.id_motivo,
         estado: nuevaAdmision.estado,
         paciente: {
-          nombre: pacienteCompleto.nombre,
-          apellido: pacienteCompleto.apellido
+          nombre: paciente.nombre,
+          apellido: paciente.apellido
         }
       }
     });
@@ -121,7 +118,7 @@ exports.actualizarAdmision = async (req, res) => {
       return res.status(400).json({ error: 'El paciente seleccionado no existe.' });
     }
 
-    if (paciente.estado.toLowerCase() === 'inactivo' && estado === 'activo') {
+    if (paciente.estado && paciente.estado.toLowerCase() === 'inactivo' && estado === 'activo') {
       return res.status(400).json({
         error: 'No se puede activar la admisión. El paciente está inactivo.',
         pacienteInactivo: true
@@ -160,7 +157,7 @@ exports.actualizarAdmision = async (req, res) => {
       { where: { id_admision } }
     );
 
-    res.status(200).json({ mensaje: 'Admision actualizada correctamente.' });
+    res.status(200).json({ mensaje: 'Admisión actualizada correctamente.' });
   } catch (error) {
     console.error('Error al actualizar admisión:', error);
     res.status(500).json({ error: 'Error al actualizar la admisión' });
@@ -171,11 +168,10 @@ exports.actualizarAdmision = async (req, res) => {
 exports.darDeBajaAdmision = async (req, res) => {
   try {
     const id_admision = req.params.id;
-    const { Internacion } = require('../models'); // Traemos Internacion para validar
 
     const admision = await Admision.findByPk(id_admision);
     if (!admision) {
-      return res.status(404).json({ error: 'Admision no encontrada.' });
+      return res.status(404).json({ error: 'Admisión no encontrada.' });
     }
 
     const yaInternado = await Internacion.findOne({
@@ -183,26 +179,26 @@ exports.darDeBajaAdmision = async (req, res) => {
     });
 
     if (yaInternado) {
-      return res.status(400).json({ 
-        error: 'No se puede cancelar la admisión porque el paciente ya fue asignado a una habitación y se encuentra internado.' 
+      return res.status(400).json({
+        error: 'No se puede cancelar la admisión porque el paciente ya fue asignado a una habitación y se encuentra internado.'
       });
     }
 
     await admision.update({ estado: 'cancelado' });
 
-    res.status(200).json({ mensaje: 'Admision cancelada correctamente.' });
+    res.status(200).json({ mensaje: 'Admisión cancelada correctamente.' });
   } catch (error) {
     console.error('Error al dar de baja la admisión:', error);
     res.status(500).json({ error: 'Error al dar de baja la admisión' });
   }
 };
 
-// Buscar paciente por DNI
+// Buscar paciente por DNI (AJAX)
 exports.buscarPacientePorDNI = async (req, res) => {
   try {
     let { dni } = req.params;
 
-    if (!dni || dni.length < 6) {
+    if (!dni || dni.trim().length < 6) {
       return res.status(400).json({ error: 'DNI inválido' });
     }
 
@@ -227,7 +223,7 @@ exports.buscarPacientePorDNI = async (req, res) => {
     res.status(200).json({
       ...paciente.toJSON(),
       admisionActiva: !!admisionActiva,
-      pacienteInactivo: paciente.estado === 'inactivo'
+      pacienteInactivo: paciente.estado ? paciente.estado.toLowerCase() === 'inactivo' : false
     });
   } catch (error) {
     console.error('Error al buscar paciente por DNI:', error);

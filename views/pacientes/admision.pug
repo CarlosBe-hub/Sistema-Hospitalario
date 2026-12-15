@@ -133,7 +133,7 @@ block content
                         i.bi.bi-trash3.me-1
                         | Cancelar
 
-  // Modal Nueva Admisión
+  // Modal Nueva Admisión 
   .modal.fade#modalAdmision(tabindex="-1", aria-labelledby="modalAdmisionLabel", aria-hidden="true")
     .modal-dialog.modal-dialog-centered
       .modal-content.border-0.shadow-lg
@@ -144,21 +144,39 @@ block content
           button.btn-close.btn-close-white(type="button", data-bs-dismiss="modal", aria-label="Close")
         form#formNuevaAdmision
           .modal-body.p-4
+            // Buscador por DNI
             .mb-3
-              label.form-label.fw-semibold(for="id_paciente")
-                i.bi.bi-person-fill.text-primary.me-1
-                | Paciente
-              select.form-select#id_paciente(name="id_paciente", required)
-                option(value="") Seleccione un paciente...
-                each paciente in pacientes
-                  option(value=paciente.id_paciente)= paciente.nombre + ' ' + paciente.apellido + ' (DNI: ' + paciente.dni + ')'
-              small.text-danger#err_paciente
+              label.form-label.fw-semibold(for="buscarDniAdmision")
+                i.bi.bi-search.text-primary.me-1
+                | Buscar Paciente por DNI
+              .input-group
+                input.form-control#buscarDniAdmision(type="text", placeholder="Ingrese DNI (Ej: 38123456)", autocomplete="off")
+                button.btn.btn-outline-primary.fw-semibold#btnBuscarDniAdmision(type="button")
+                  i.bi.bi-search.me-1
+                  | Buscar
+              input#id_paciente(type="hidden", name="id_paciente")
+              small.text-danger.d-block.mt-1#err_paciente
+
+            // Resultado del Paciente Encontrado
+            #resultadoPacienteAdmision.d-none.mb-3
+              .alert.alert-success.border.border-success-subtle.mb-0.py-2.px-3#cardPacienteAdmision
+                .d-flex.align-items-center.justify-content-between
+                  div
+                    .small.text-uppercase.fw-bold.text-success#labelEstadoPaciente
+                      i.bi.bi-person-check-fill.me-1
+                      | Paciente Verificado
+                    .fw-bold.text-dark.fs-6#nombrePacienteAdmision -
+                    .small.text-muted#dniPacienteAdmision -
+                  button.btn.btn-sm.btn-link.text-secondary.p-0#btnLimpiarPacienteAdmision(type="button", title="Limpiar selección")
+                    i.bi.bi-x-lg
+
             .mb-3
               label.form-label.fw-semibold(for="fecha_admision")
                 i.bi.bi-calendar-event.text-primary.me-1
                 | Fecha de Admisión
               input.form-control#fecha_admision(type="date", name="fecha_admision", required)
               small.text-danger#err_fecha
+
             .mb-3
               label.form-label.fw-semibold(for="id_motivo")
                 i.bi.bi-card-text.text-primary.me-1
@@ -168,9 +186,10 @@ block content
                 each motivo in motivos
                   option(value=motivo.id_motivo)= motivo.descripcion
               small.text-danger#err_motivo
+
           .modal-footer.bg-light
             button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cerrar
-            button.btn.btn-primary.fw-semibold(type="submit")
+            button.btn.btn-primary.fw-semibold#btnGuardarAdmision(type="submit")
               i.bi.bi-check-lg.me-1
               | Guardar Admisión
 
@@ -219,7 +238,6 @@ block content
 block scripts
   script.
     $(document).ready(function () {
-      // Limitar fecha máxima al día actual en los selectores de fecha
       const hoyISO = new Date().toISOString().split('T')[0];
       $('#fecha_admision').attr('max', hoyISO).val(hoyISO);
       $('#edit_fecha_admision').attr('max', hoyISO);
@@ -239,9 +257,8 @@ block scripts
         });
       }
 
-      // Formatear fechas antes de inicializar DataTables
       $('#tablaAdmisiones tbody tr').each(function () {
-        const $celdaFecha = $(this).find('td').eq(2);
+        const $celdaFecha =$(this).find('td').eq(2);
         const fechaTexto = $celdaFecha.text().trim();
         if (fechaTexto) {
           $celdaFecha.text(formatearFechaArgentina(fechaTexto));
@@ -256,6 +273,87 @@ block scripts
         columnDefs: [
           { orderable: false, targets: 5 }
         ]
+      });
+
+      function limpiarSeleccionPaciente() {
+        $('#id_paciente').val('');
+        $('#err_paciente').text('');
+        $('#resultadoPacienteAdmision').addClass('d-none');
+        $('#btnGuardarAdmision').prop('disabled', false);
+      }
+
+      function buscarPacienteAdmision() {
+        const dni = $('#buscarDniAdmision').val().trim();
+        limpiarSeleccionPaciente();
+
+        if (!dni || dni.length < 6) {
+          $('#err_paciente').text('Ingrese un DNI válido (mínimo 6 dígitos).');
+          return;
+        }
+
+        const $btn =$('#btnBuscarDniAdmision');
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+
+        $.ajax({
+          url: `/admision/buscar-paciente/${encodeURIComponent(dni)}`,
+          method: 'GET',
+          success: function (paciente) {
+            $('#nombrePacienteAdmision').text(`${paciente.nombre} ${paciente.apellido}`);
+            $('#dniPacienteAdmision').text(`DNI: ${paciente.dni} • Sexo: ${paciente.sexo || 'No especificado'}`);
+            $('#resultadoPacienteAdmision').removeClass('d-none');
+
+            const $card =$('#cardPacienteAdmision');
+            const $label =$('#labelEstadoPaciente');
+
+            if (paciente.pacienteInactivo) {
+              $card.removeClass('alert-success alert-warning').addClass('alert-danger');$label.removeClass('text-success text-warning').addClass('text-danger')
+                .html('<i class="bi bi-x-octagon-fill me-1"></i> Paciente Inactivo');
+              $('#err_paciente').text('No se puede admitir a un paciente dado de baja.');
+              $('#btnGuardarAdmision').prop('disabled', true);
+            } else if (paciente.admisionActiva) {
+              $card.removeClass('alert-success alert-danger').addClass('alert-warning');$label.removeClass('text-success text-danger').addClass('text-warning')
+                .html('<i class="bi bi-exclamation-triangle-fill me-1"></i> Ya posee una admisión activa');
+              $('#err_paciente').text('Este paciente ya tiene una admisión activa en curso.');
+              $('#btnGuardarAdmision').prop('disabled', true);
+            } else {
+              $card.removeClass('alert-danger alert-warning').addClass('alert-success');$label.removeClass('text-danger text-warning').addClass('text-success')
+                .html('<i class="bi bi-person-check-fill me-1"></i> Paciente Habilitado para Admisión');
+              $('#id_paciente').val(paciente.id_paciente);
+              dispararToast(`Paciente ${paciente.nombre} ${paciente.apellido} encontrado.`);
+            }
+          },
+          error: function (err) {
+            const msg = err.responseJSON?.error || 'No se encontró ningún paciente con ese DNI.';
+            $('#err_paciente').text(msg);
+            mostrarErrorAlerta(msg);
+          },
+          complete: function () {
+            $btn.prop('disabled', false).html('<i class="bi bi-search me-1"></i> Buscar');
+          }
+        });
+      }
+
+      $('#btnBuscarDniAdmision').on('click', buscarPacienteAdmision);
+      $('#btnLimpiarPacienteAdmision').on('click', function () {
+        $('#buscarDniAdmision').val('').focus();
+        limpiarSeleccionPaciente();
+      });
+
+      // Permitir buscar con Enter sin disparar el submit del formulario
+      $('#buscarDniAdmision').on('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          buscarPacienteAdmision();
+        }
+      });
+
+      // Resetear el modal cada vez que se abre
+      $('#modalAdmision').on('show.bs.modal', function () {
+        $('#buscarDniAdmision').val('');
+        $('#id_motivo').val('');
+        $('#fecha_admision').val(hoyISO);
+        $('#err_paciente, #err_fecha, #err_motivo').text('');
+        limpiarSeleccionPaciente();
       });
 
       $('#modalEditarAdmision').on('show.bs.modal', function (event) {
@@ -283,7 +381,7 @@ block scripts
         };
 
         let flagError = false;
-        if (!data.id_paciente) { $('#err_paciente').text('Debe seleccionar un paciente.'); flagError = true; }
+        if (!data.id_paciente) { $('#err_paciente').text('Debe buscar y seleccionar un paciente por DNI.'); flagError = true; }
         if (!data.fecha_admision) { $('#err_fecha').text('Debe ingresar una fecha.'); flagError = true; }
         if (!data.id_motivo) { $('#err_motivo').text('Debe seleccionar el motivo.'); flagError = true; }
         if (flagError) return;
@@ -293,7 +391,7 @@ block scripts
           method: 'POST',
           contentType: 'application/json',
           data: JSON.stringify(data),
-          success: function (res) {
+          success: function () {
             $('#modalAdmision').modal('hide');
             dispararToast('Nueva admisión registrada con éxito.');
             setTimeout(() => { location.reload(); }, 1500);
@@ -328,7 +426,7 @@ block scripts
           method: 'PUT',
           contentType: 'application/json',
           data: JSON.stringify(data),
-          success: function (res) {
+          success: function () {
             $('#modalEditarAdmision').modal('hide');
             dispararToast('Admisión actualizada correctamente.');
             setTimeout(() => { location.reload(); }, 1500);
@@ -345,11 +443,11 @@ block scripts
       $.ajax({
         url: `/admision/${id}/cancelar`,
         method: 'PUT',
-        success: function(res) {
+        success: function () {
           dispararToast('La admisión fue cancelada correctamente.');
           setTimeout(() => { location.reload(); }, 1500);
         },
-        error: function(err) {
+        error: function (err) {
           mostrarErrorAlerta(err.responseJSON?.error || 'No se pudo procesar la baja de la admisión.');
         }
       });
