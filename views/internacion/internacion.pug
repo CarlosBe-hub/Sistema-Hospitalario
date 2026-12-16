@@ -1,16 +1,15 @@
 extends ../layout
 
 block content
-  // Notificaciones Toast
+  // Notificaciones Toast (Verde y Rojo)
   .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
     #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
       .d-flex
         .toast-body
           i.bi.bi-check-circle-fill.me-2
-          span#toastSuccessTexto La internación hospitalaria del paciente fue registrada con éxito.
+          span#toastMensajeTexto Operación realizada con éxito.
         button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-    // Ventanita flotante roja por errores 
     #toastError.toast.align-items-center.text-white.bg-danger.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
       .d-flex
         .toast-body
@@ -18,448 +17,402 @@ block content
           span#toastErrorTexto Ocurrió un error inesperado.
         button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-  .container-fluid.px-4.mt-4
-    // Mensaje para avisar de DNI duplicado en pacientes NN
-    #alertaError.alert.alert-danger.alert-dismissible.fade.show.d-none.shadow-sm(role="alert")
-      i.bi.bi-exclamation-triangle-fill.me-2
-      strong ¡Error!
-      |  El DNI ingresado ya pertenece a otro paciente registrado en el sistema.
-      button.btn-close(type="button" data-bs-dismiss="alert" aria-label="Close")
-
-    // Encabezado principal y filtro
+  .container-fluid.px-4.mt-4.pb-5
+    // Encabezado principal
     .d-flex.flex-wrap.justify-content-between.align-items-center.gap-3.mb-4
       div
         h2.fw-bold.text-dark.mb-1
           i.bi.bi-hospital-fill.text-primary.me-2
-          | Listado de Internaciones
-        p.text-muted.mb-0 Control de camas ocupadas, traslados, anulaciones e identificación de pacientes NN
-      
-      .d-flex.align-items-center.bg-white.px-3.py-2.rounded-3.shadow-sm.border
-        label.fw-semibold.text-muted.me-2.text-nowrap(for="filtroEstado")
-          i.bi.bi-funnel-fill.text-primary.me-1
-          | Filtrar vista:
-        select#filtroEstado.form-select.form-select-sm.border-primary.fw-semibold(style="width: auto; cursor: pointer;")
-          option(value="Activa" selected) Solo Internados (Activas)
-          option(value="") Historial Completo (Todas)
-          option(value="Alta Firmada") Solo Altas Firmadas
-          option(value="Anulada") Solo Anuladas
+          | Registrar Nueva Internación
+        p.text-muted.mb-0 Asignación de cama hospitalaria y control de compatibilidad de sala para pacientes admitidos
+      a.btn.btn-outline-secondary.fw-semibold(href="/internacion/listado")
+        i.bi.bi-card-list.me-2
+        | Ver Listado de Internaciones
 
-    // Tabla principal dentro de tarjeta
-    .card.border-0.shadow-sm.rounded-3
-      .card-body.p-4
-        .table-responsive
-          table#tablaInternaciones.table.table-hover.align-middle.mb-0
-            thead.table-dark
-              tr
-                th Paciente
-                th DNI
-                th Sexo
-                th Fecha y Hora de Ingreso
-                th Motivo
-                th Ala
-                th Habitación
-                th Cama
-                th Estado Cama
-                th Estado Internación
-                th.text-end Acciones
-            tbody
-              each internacion in internaciones
-                - var fecha = new Date(internacion.fecha_ingreso);
-                - var timestampOrden = !isNaN(fecha) ? fecha.getTime() : 0;
-                - var fechaStr = !isNaN(fecha) ? fecha.toLocaleDateString('es-AR') : '-';
-                - var horaStr = !isNaN(fecha) ? fecha.toLocaleTimeString('es-AR', {hour: '2-digit', minute:'2-digit', hour12: false}) : '';
-                - var motivoDesc = internacion.MotivoInternacion ? internacion.MotivoInternacion.descripcion : '-';
-                - var ala = (internacion.Cama && internacion.Cama.Habitacion && internacion.Cama.Habitacion.Ala) ? internacion.Cama.Habitacion.Ala.nombre : 'N/D';
-                - var habitacionNumero = (internacion.Cama && internacion.Cama.Habitacion) ? internacion.Cama.Habitacion.numero : 'N/D';
-                - var camaNumero = internacion.Cama ? internacion.Cama.numero : 'N/D';
+    // Alerta del servidor, bloqueo por incompatibilidad de género en habitación compartida
+    if error
+      .alert.alert-danger.border-0.border-start.border-4.border-danger.shadow-sm.alert-dismissible.fade.show.mb-4(role="alert")
+        .d-flex.align-items-center
+          i.bi.bi-shield-exclamation.fs-4.text-danger.me-3
+          div
+            strong.d-block No se pudo completar la internación
+            span= error
+        button.btn-close(type="button", data-bs-dismiss="alert", aria-label="Close")
 
-                tr
-                  td.fw-semibold.text-dark
-                    if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
-                      span.badge.bg-danger.px-2.py-1
-                        i.bi.bi-exclamation-triangle-fill.me-1
-                        | Emergencia NN
-                    else
-                      | #{internacion.Paciente ? internacion.Paciente.nombre + ' ' + internacion.Paciente.apellido : 'N/D'}
-                      
-                  td
-                    span.badge.bg-light.text-dark.border.font-monospace.fs-6
-                      | #{internacion.Paciente ? internacion.Paciente.dni : 'N/D'}
-                  td= internacion.Paciente ? internacion.Paciente.genero : 'N/D'
-                  td(data-order=timestampOrden)= fechaStr + ' ' + horaStr
-                  td= motivoDesc
-                  td
-                    if ala !== 'N/D'
-                      span.badge.bg-light.text-dark.border= ala
-                    else
-                      span.text-muted N/D
-                  td.fw-semibold= habitacionNumero
-                  td.fw-semibold= camaNumero
-
-                  td
-                    if internacion.Cama && internacion.Cama.estado === 'Ocupada'
-                      span.badge.bg-danger.bg-opacity-10.text-danger.border.border-danger-subtle.px-2.py-1
-                        | 🛏️ Ocupada
-                    else if internacion.Cama && (internacion.Cama.estado === 'Higienizada' || internacion.Cama.estado === 'Disponible')
-                      span.badge.bg-warning.bg-opacity-10.text-dark.border.border-warning-subtle.px-2.py-1
-                        | 🛏️ Higienizada / Disponible
-                    else if internacion.Cama && internacion.Cama.estado === 'para_limpieza'
-                      span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1
-                        | 🧽 Para Limpieza
-                    else if internacion.Cama && internacion.Cama.estado === 'Libre'
-                      span.badge.bg-success.bg-opacity-10.text-success.border.border-success-subtle.px-2.py-1
-                        | 🛏️ Libre
-                    else
-                      span.text-muted.small 🛏️ N/D
-
-                  td
-                    if internacion.estado === 'Finalizada'
-                      span.badge.rounded-pill.bg-success.px-3.py-2 Alta Firmada
-                    else if internacion.estado === 'Anulada'
-                      span.badge.rounded-pill.bg-secondary.px-3.py-2 Anulada
-                    else
-                      span.badge.rounded-pill.bg-primary.px-3.py-2 Activa
-
-                  td.text-end.text-nowrap
-                    if internacion.estado === 'Activa'
-                      .d-inline-flex.align-items-center.gap-1
-                        if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
-                          button.btn.btn-sm.btn-info.text-dark.fw-semibold.btn-identificar(
-                            type="button"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalIdentificar"
-                            data-id=internacion.Paciente.id_paciente
-                            data-dni=internacion.Paciente.dni
-                            title="Identificar Paciente NN"
-                          )
-                            i.bi.bi-person-check-fill.me-1
-                            | Identificar
-
-                        button.btn.btn-sm.btn-warning.text-dark.fw-semibold(
-                          type="button"
-                          onclick=`abrirModalTraslado(${internacion.id_internacion}, '${internacion.Paciente ? internacion.Paciente.nombre + " " + internacion.Paciente.apellido : "Paciente"}')`
-                          title="Trasladar paciente de habitación y cama"
-                        )
-                          i.bi.bi-arrows-move.me-1
-                          | Trasladar
-
-                        button.btn.btn-sm.btn-outline-danger(
-                          type="button"
-                          onclick=`anularInternacionDirecto(${internacion.id_internacion})`
-                          title="Anular internación y liberar cama automáticamente"
-                        )
-                          i.bi.bi-x-circle-fill.me-1
-                          | Anular
-                    else if internacion.estado === 'Finalizada'
-                      a.btn.btn-sm.btn-outline-secondary(
-                        href=`/medico/historial/${internacion.id_internacion}`
-                        title="Ver Historia Clínica de esta internación"
-                      )
-                        i.bi.bi-file-earmark-medical.me-1
-                        | Historia Clínica
-                    else
-                      span.text-muted -
-
-    // Iconos de Camas
-    .card.border-0.shadow-sm.rounded-3.mt-3.mb-4
-      .card-body.py-2.px-4.d-flex.flex-wrap.align-items-center.gap-3
-        span.fw-bold.text-muted.small.text-uppercase
-          i.bi.bi-info-circle.me-1
-          | Leyenda de Camas:
-        span.badge.bg-success.bg-opacity-10.text-success.border.border-success-subtle.px-2.py-1 🛏️ Libre
-        span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1 🧽 Para Limpieza
-        span.badge.bg-danger.bg-opacity-10.text-danger.border.border-danger-subtle.px-2.py-1 🛏️ Ocupada
-
-    // Modal Identificar Paciente NN
-    #modalIdentificar.modal.fade(tabindex="-1" aria-labelledby="modalIdentificarLabel" aria-hidden="true")
-      .modal-dialog.modal-md.modal-dialog-centered
-        .modal-content.border-0.shadow-lg
-          .modal-header.bg-warning.text-dark
-            h5#modalIdentificarLabel.modal-title.fw-bold
-              i.bi.bi-person-check-fill.me-2
-              | Identificar Paciente NN
-            button.btn-close(type="button" data-bs-dismiss="modal" aria-label="Close")
-          .modal-body.p-4
-            p.text-muted Asigne la identidad real al registro temporal: 
-              strong#textDniTemporal ...
-            
-            form#formIdentificar(method="POST")
+    form(method="POST", action="/internacion/crear", id="form-internacion", novalidate)
+      .row.g-4
+        // Identificación del Paciente y Datos Clínicos de Ingreso
+        .col-lg-7
+          .card.border-0.shadow-sm.rounded-3.mb-4
+            .card-header.bg-white.border-bottom.py-3.px-4
+              h5.fw-bold.text-dark.mb-0
+                i.bi.bi-person-vcard.text-primary.me-2
+                | 1. Identificación del Paciente
+            .card-body.p-4
               .mb-3
-                label.form-label.fw-bold DNI Real
+                label.form-label.fw-semibold(for="inputBuscarDni") Buscar Paciente por DNI
                 .input-group
-                  input#inputDniNN.form-control(type="number" name="dni" required min="1000000" max="999999999" placeholder="Ingrese DNI y presione Buscar...")
-                  button#btnBuscarDniNN.btn.btn-primary(type="button")
+                  input.form-control#inputBuscarDni(type="text", placeholder="Ingrese DNI (Ej: 38123456)", autocomplete="off")
+                  button.btn.btn-primary.fw-semibold#btnBuscarDni(type="button")
                     i.bi.bi-search.me-1
                     | Buscar
-                #msgBusquedaDni.mt-2
+                small.text-danger.d-block.mt-1#mensajeErrorDni(style="display:none;")
 
-              .row.mb-3
-                .col-md-6
-                  label.form-label.fw-bold Nombre Real
-                  input#inputNombreNN.form-control(type="text" name="nombre" required minlength="2" pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\\s]+" title="Solo se permiten letras y espacios")
-                .col-md-6
-                  label.form-label.fw-bold Apellido Real
-                  input#inputApellidoNN.form-control(type="text" name="apellido" required minlength="2" pattern="[a-zA-ZáéíóúÁÉÍÓÚñÑ\\s]+" title="Solo se permiten letras y espacios")
-              .row.mb-3
-                .col-md-6
-                  label.form-label.fw-bold Género
-                  select#selectGeneroNN.form-select(name="genero" required)
-                    option(value="" disabled selected) Seleccione...
-                    option(value="Masculino") Masculino
-                    option(value="Femenino") Femenino
-                    option(value="Otro") Otro
-                .col-md-6
-                  label.form-label.fw-bold Edad
-                  input#inputEdadNN.form-control(type="number" name="edad" min="0" max="130")
-              .row.mb-3
-                .col-md-6
-                  label.form-label.fw-bold Obra Social
-                  select#selectObraSocialNN.form-select(name="id_obra_social")
-                    option(value="") Seleccione... / No Posee
-                    if obrasSociales
-                      each os in obrasSociales
-                        option(value=os.id_obra_social)= os.nombre
-                .col-md-6
-                  label.form-label.fw-bold Teléfono
-                  input#inputTelefonoNN.form-control(type="text" name="telefono" pattern="[0-9]{7,15}" title="Ingrese un número de teléfono válido")
-                
-              .modal-footer.pe-0.pb-0
-                button.btn.btn-outline-secondary(type="button" data-bs-dismiss="modal") Cancelar
-                button.btn.btn-warning.fw-bold(type="submit")
-                  i.bi.bi-check-lg.me-1
-                  | Guardar Identidad
+              .mb-0
+                label.form-label.fw-semibold(for="id_paciente") Paciente Seleccionado (Con Admisión Activa)
+                select.form-select.bg-light(name="id_paciente", id="id_paciente", required)
+                  option(value="" disabled selected) -- Realice la búsqueda por DNI --
+                  if datosPrevios && datosPrevios.id_paciente
+                    option(value=datosPrevios.id_paciente selected) Paciente pre-seleccionado
+                small.text-danger.d-block.mt-1#error-paciente
 
-    // Modal Flotante de Traslado de Habitación
-    #modalTraslado.modal.fade(tabindex="-1" aria-labelledby="modalTrasladoLabel" aria-hidden="true")
-      .modal-dialog.modal-md.modal-dialog-centered
-        .modal-content.border-0.shadow-lg
-          .modal-header.bg-warning.text-dark
-            h5#modalTrasladoLabel.modal-title.fw-bold
-              i.bi.bi-arrows-move.me-2
-              | Traslado de Habitación y Cama
-            button.btn-close(type="button" data-bs-dismiss="modal" aria-label="Close")
-          .modal-body.p-4
-            p.text-muted Reubicando al paciente: 
-              strong#textPacienteTraslado ...
-            
-            form#formTraslado
-              input#trasladoInternacionId(type="hidden")
-              
+              // Contenedor donde se autocompletan las alergias guardadas en la ficha del paciente
+              #boxAlergiasHistoricas.mt-3(style="display:none;")
+
+          .card.border-0.shadow-sm.rounded-3
+            .card-header.bg-white.border-bottom.py-3.px-4
+              h5.fw-bold.text-dark.mb-0
+                i.bi.bi-clipboard2-pulse.text-primary.me-2
+                | 2. Datos de Ingreso a Internación
+            .card-body.p-4
+              .row.g-3
+                .col-md-5
+                  label.form-label.fw-semibold(for="fecha_ingreso")
+                    i.bi.bi-calendar-event.text-primary.me-1
+                    | Fecha de Ingreso
+                  input.form-control(type="date", name="fecha_ingreso", id="fecha_ingreso", required, value=datosPrevios ? datosPrevios.fecha_ingreso : '')
+                  small.text-danger#error-fecha
+
+                .col-md-7
+                  label.form-label.fw-semibold(for="id_motivo")
+                    i.bi.bi-card-text.text-primary.me-1
+                    | Motivo de Internación
+                  select.form-select(name="id_motivo", id="id_motivo", required)
+                    option(value="" disabled selected) Seleccionar motivo...
+                    each motivo in motivos
+                      option(
+                        value=motivo.id_motivo
+                        selected=(datosPrevios && datosPrevios.id_motivo == motivo.id_motivo)
+                      )= motivo.descripcion
+                  small.text-danger#error-motivo
+
+                .col-12
+                  label.form-label.fw-semibold(for="descripcion")
+                    i.bi.bi-chat-left-text.text-primary.me-1
+                    | Observaciones / Descripción Adicional
+                    span.text-muted.fw-normal  (Opcional)
+                  textarea.form-control(name="descripcion", id="descripcion", rows="3", placeholder="Agregue detalles clínicos o administrativos relevantes del ingreso...")= datosPrevios ? datosPrevios.descripcion : ''
+
+        .col-lg-5
+          .card.border-0.shadow-sm.rounded-3.h-100.d-flex.flex-column
+            .card-header.bg-white.border-bottom.py-3.px-4
+              h5.fw-bold.text-dark.mb-0
+                i.bi.bi-door-open.text-primary.me-2
+                | 3. Asignación de Habitación y Cama
+            .card-body.p-4.flex-grow-1
               .mb-3
-                label.form-label.fw-bold Nueva Habitación Destino
-                select#selectHabitacion.form-select(required)
-                  option(value="" selected disabled) -- Seleccione Habitación --
-                  if habitaciones
-                    each hab in habitaciones
-                      option(value=hab.id_habitacion) Habitación #{hab.numero} (Capacidad total: #{hab.capacidad})
-              
-              .mb-3
-                label.form-label.fw-bold Nueva Cama Destino
-                select#selectCama.form-select(required disabled)
-                  option(value="" selected disabled) -- Seleccione primero una habitación --
+                label.form-label.fw-semibold(for="ala-select")
+                  i.bi.bi-building.text-primary.me-1
+                  | Ala / Sector Hospitalario
+                select.form-select#ala-select(name="id_ala", required)
+                  option(value="" disabled selected) Seleccionar ala...
+                  each ala in alas
+                    option(
+                      value=ala.id_ala
+                      selected=(datosPrevios && datosPrevios.id_ala == ala.id_ala)
+                    )= ala.nombre
+                small.text-danger#error-ala
 
-              .modal-footer.pe-0.pb-0
-                button.btn.btn-outline-secondary(type="button" data-bs-dismiss="modal") Cancelar
-                button.btn.btn-warning.fw-bold(type="button" onclick="ejecutarTrasladoDirecto()")
-                  i.bi.bi-check-lg.me-1
-                  | Confirmar Traslado
+              .mb-3
+                label.form-label.fw-semibold(for="habitacion-select")
+                  i.bi.bi-grid-1x2.text-primary.me-1
+                  | Habitación
+                select.form-select#habitacion-select(name="id_habitacion", required)
+                  option(value="" disabled selected) Seleccionar habitación...
+                small.text-danger#error-habitacion
+
+              .mb-4
+                label.form-label.fw-semibold(for="cama-select")
+                  i.bi.bi-hospital-fill.text-primary.me-1
+                  | Cama Disponible
+                select.form-select#cama-select(name="id_cama", required)
+                  option(value="" disabled selected) Seleccionar cama...
+                small.text-danger#error-cama
+
+              .alert.alert-info.bg-info.bg-opacity-10.border.border-info-subtle.small.mb-0
+                i.bi.bi-info-circle-fill.text-primary.me-2
+                | Solo pueden asignarse camas en estado 
+                strong Libre
+                |  o 
+                strong Higienizada
+                | . En habitaciones compartidas se validará automáticamente el sexo de los ocupantes.
+
+            .card-footer.bg-light.p-4.border-top
+              button.btn.btn-success.btn-lg.w-100.fw-bold.shadow-sm(type="submit")
+                i.bi.bi-check2-circle.me-2
+                | Confirmar Internación
 
 block scripts
   script.
-    $(document).ready(function() {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('error') === 'dni_duplicado') {
-        $('#alertaError').removeClass('d-none');
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+    const habitaciones = !{JSON.stringify(habitaciones)};
+    const camas = !{JSON.stringify(camas)};
+    const datosPrevios = !{JSON.stringify(datosPrevios || {})};
+    const errorServidor = !{JSON.stringify(error || '')};
 
-      if (urlParams.get('success') === '1') {
-        dispararToastSuccess('La internación hospitalaria fue registrada con éxito.');
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+    const habSelect = document.getElementById('habitacion-select');
+    const camaSelect = document.getElementById('cama-select');
+    const alaSelect = document.getElementById('ala-select');
 
-      const tabla = $('#tablaInternaciones').DataTable({
-        language: {
-          url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
-        },
-        pageLength: 5,
-        lengthMenu: [[5, 10, 25, -1], [5, 10, 25, "Todos"]],
-        order: [[3, "desc"]],
-        columnDefs: [
-          { orderable: false, targets: 10 }
-        ]
-      });
+    const btnBuscarDni = document.getElementById('btnBuscarDni');
+    const inputBuscarDni = document.getElementById('inputBuscarDni');
+    const selectPaciente = document.getElementById('id_paciente');
+    const mensajeErrorDni = document.getElementById('mensajeErrorDni');
+    const fechaInput = document.getElementById('fecha_ingreso');
+    const boxAlergias = document.getElementById('boxAlergiasHistoricas');
 
-      tabla.column(9).search('Activa').draw();
-
-      $('#filtroEstado').on('change', function() {
-        tabla.column(9).search(this.value).draw();
-      });
-
-      // Resetear formulario al abrir modal de identificación NN
-      $('#tablaInternaciones tbody').on('click', '.btn-identificar', function() {
-        const idPaciente = $(this).attr('data-id');
-        const dniTemporal = $(this).attr('data-dni');
-
-        $('#textDniTemporal').text(dniTemporal);
-        $('#formIdentificar').attr('action', '/pacientes/identificar/' + idPaciente);
-        $('#formIdentificar')[0].reset();
-        $('#msgBusquedaDni').empty();
-      });
-
-      // Permitir buscar con tecla Enter dentro del input DNI
-      $('#inputDniNN').on('keydown', function(e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          $('#btnBuscarDniNN').click();
-        }
-      });
-
-      // Buscar paciente existente por DNI y autocompletar o redirigir a crear
-      $('#btnBuscarDniNN').on('click', function() {
-        const dni = $('#inputDniNN').val().trim();
-        const $msg = $('#msgBusquedaDni');
-
-        if (!dni || dni.length < 6) {
-          $msg.html('<small class="text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Ingrese un DNI válido de al menos 6 dígitos.</small>');
-          return;
-        }
-
-        $msg.html('<small class="text-info"><i class="bi bi-hourglass-split me-1"></i>Buscando en el padrón...</small>');
-
-        $.ajax({
-          url: `/pacientes/buscar-dni/${dni}`,
-          method: 'GET',
-          success: function(res) {
-            if (res.encontrado && res.paciente) {
-              const p = res.paciente;
-              $('#inputNombreNN').val(p.nombre);
-              $('#inputApellidoNN').val(p.apellido);
-              $('#selectGeneroNN').val(p.genero);
-              $('#inputEdadNN').val(p.edad);
-              $('#selectObraSocialNN').val(p.id_obra_social);
-              $('#inputTelefonoNN').val(p.telefono);
-
-              $msg.html('<div class="alert alert-success py-2 px-3 mb-0 small"><i class="bi bi-check-circle-fill me-1"></i><strong>Paciente encontrado.</strong> Datos cargados automáticamente.</div>');
-            } else {
-              $msg.html(`
-                <div class="alert alert-warning py-2 px-3 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <span class="small"><i class="bi bi-exclamation-triangle-fill me-1"></i>No existe el paciente con DNI <strong>${dni}</strong>.</span>
-                  <a href="/pacientes?nuevo=1&dni=${encodeURIComponent(dni)}" class="btn btn-sm btn-primary fw-semibold">
-                    <i class="bi bi-person-plus-fill me-1"></i>Crear Paciente
-                  </a>
-                </div>
-              `);
-            }
-          },
-          error: function() {
-            $msg.html('<small class="text-danger">Error al consultar el DNI en el servidor.</small>');
-          }
-        });
-      });
-
-      // Manejador de cambio de habitación para rellenar las camas
-      $('#selectHabitacion').on('change', function() {
-        const idHabitacion = $(this).val();
-        const $selectCama = $('#selectCama');
-
-        if (!idHabitacion) {
-          $selectCama.html('<option value="" disabled selected>-- Seleccione primero una habitación --</option>').prop('disabled', true);
-          return;
-        }
-
-        $.ajax({
-          url: `/habitaciones/${idHabitacion}/camas`,
-          method: 'GET',
-          success: function(res) {
-            let opciones = '<option value="" disabled selected>-- Seleccione Cama --</option>';
-            if (res && res.length > 0) {
-              res.forEach(cama => {
-                const est = cama.estado.toLowerCase();
-                if (['libre', 'disponible', 'higienizada'].includes(est)) {
-                  opciones += `<option value="${cama.id_cama}">Cama ${cama.numero} (${cama.estado})</option>`;
-                } else {
-                  opciones += `<option value="${cama.id_cama}" disabled>Cama ${cama.numero} (${cama.estado} ❌)</option>`;
-                }
-              });
-            } else {
-              opciones = '<option value="" disabled>No hay camas en esta habitación</option>';
-            }
-            $selectCama.html(opciones).prop('disabled', false);
-          },
-          error: function() {
-            mostrarToastError('No se pudieron cargar las camas de la habitación.');
-          }
-        });
-      });
-    });
-
-    function anularInternacionDirecto(idInternacion) {
-      $.ajax({
-        url: `/internacion/${idInternacion}/anular`,
-        method: 'PUT',
-        success: function(res) {
-          dispararToastSuccess(res.message || 'Internación anulada con éxito.');
-          setTimeout(() => { location.reload(); }, 1500);
-        },
-        error: function(err) {
-          const msg = err.responseJSON?.error || 'No se pudo procesar la anulación de la internación.';
-          mostrarToastError(msg);
-        }
-      });
+    function dispararToast(mensaje) {
+      document.getElementById('toastMensajeTexto').textContent = mensaje;
+      const bsToast = new bootstrap.Toast(document.getElementById('toastSuccess'), { delay: 4000 });
+      bsToast.show();
     }
 
-    function abrirModalTraslado(idInternacion, nombreCompleto) {
-      $('#trasladoInternacionId').val(idInternacion);
-      $('#textPacienteTraslado').text(nombreCompleto);
-      
-      $('#selectHabitacion').val('');
-      $('#selectCama').html('<option value="" disabled selected>-- Seleccione primero una habitación --</option>').prop('disabled', true);
-      
-      const myModal = new bootstrap.Modal(document.getElementById('modalTraslado'));
-      myModal.show();
+    function mostrarErrorAlerta(mensaje) {
+      document.getElementById('toastErrorTexto').textContent = mensaje;
+      const bsToast = new bootstrap.Toast(document.getElementById('toastError'), { delay: 4500 });
+      bsToast.show();
     }
 
-    function ejecutarTrasladoDirecto() {
-      const idInternacion = $('#trasladoInternacionId').val();
-      const idNuevaHabitacion = $('#selectHabitacion').val();
-      const idNuevaCama = $('#selectCama').val();
+    // Limitar fecha máxima a hoy y autocompletar si está vacía
+    const hoyISO = new Date().toISOString().split('T')[0];
+    fechaInput.setAttribute('max', hoyISO);
+    if (!fechaInput.value) {
+      fechaInput.value = hoyISO;
+    }
 
-      if (!idNuevaHabitacion || !idNuevaCama) {
-        mostrarToastError('Debe seleccionar una habitación y una cama de destino.');
+    // Mostrar toast rojo automáticamente si el servidor devolvió un error 
+    if (errorServidor) {
+      mostrarErrorAlerta(errorServidor);
+    }
+
+    async function ejecutarBusquedaDni() {
+      const dni = inputBuscarDni.value.trim();
+
+      if (!dni) {
+        const msg = 'Ingrese un DNI válido.';
+        mensajeErrorDni.textContent = msg;
+        mensajeErrorDni.style.display = 'block';
+        boxAlergias.style.display = 'none';
+        boxAlergias.innerHTML = '';
+        mostrarErrorAlerta(msg);
         return;
       }
 
-      $.ajax({
-        url: `/internacion/${idInternacion}/trasladar`,
-        method: 'PUT',
-        contentType: 'application/json',
-        data: JSON.stringify({
-          id_nueva_habitacion: idNuevaHabitacion,
-          id_nueva_cama: idNuevaCama
-        }),
-        success: function(res) {
-          bootstrap.Modal.getInstance(document.getElementById('modalTraslado')).hide();
-          dispararToastSuccess(res.message || 'Paciente trasladado con éxito.');
-          setTimeout(() => { location.reload(); }, 1500);
-        },
-        error: function(err) {
-          const msg = err.responseJSON?.error || 'No se pudo realizar el traslado del paciente.';
-          mostrarToastError(msg);
+      mensajeErrorDni.style.display = 'none';
+      selectPaciente.innerHTML = '<option value="" disabled selected>Buscando...</option>';
+      clearError('paciente');
+      btnBuscarDni.disabled = true;
+
+      try {
+        const response = await fetch(`/internacion/buscarPaciente?dni=${encodeURIComponent(dni)}`);
+        const data = await response.json();
+
+        if (data.success) {
+          const p = data.paciente;
+          selectPaciente.innerHTML = `<option value="${p.id_paciente}" selected>${p.nombre} ${p.apellido} (DNI: ${p.dni})</option>`;
+          dispararToast(`Paciente ${p.nombre} ${p.apellido} habilitado con admisión activa.`);
+
+          if (p.alergias && p.alergias.length > 0) {
+            const listaBadges = p.alergias.map((a) => {
+              const obs = a.observaciones ? ` — <em>${a.observaciones}</em>` : '';
+              return `<span class="badge bg-danger me-1 mb-1">${a.nombre} (${a.severidad})${obs}</span>`;
+            }).join('');
+
+            boxAlergias.innerHTML = `
+              <div class="alert alert-danger border-0 border-start border-4 border-danger py-2 px-3 mb-0">
+                <div class="fw-bold small mb-1">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                  Alergias registradas en internaciones previas (se cargarán automáticamente):
+                </div>
+                <div>${listaBadges}</div>
+              </div>
+            `;
+            boxAlergias.style.display = 'block';
+          } else {
+            boxAlergias.innerHTML = `
+              <div class="alert alert-success py-2 px-3 mb-0 small">
+                <i class="bi bi-shield-check me-1"></i>El paciente no posee alergias registradas en su ficha.
+              </div>
+            `;
+            boxAlergias.style.display = 'block';
+          }
+        } else {
+          selectPaciente.innerHTML = '<option value="" disabled selected>-- Realice la búsqueda por DNI --</option>';
+          boxAlergias.style.display = 'none';
+          boxAlergias.innerHTML = '';
+          mensajeErrorDni.textContent = data.message;
+          mensajeErrorDni.style.display = 'block';
+          mostrarErrorAlerta(data.message);
         }
+      } catch (error) {
+        console.error('Error en la búsqueda:', error);
+        const msg = 'Error de conexión al buscar el paciente.';
+        mensajeErrorDni.textContent = msg;
+        mensajeErrorDni.style.display = 'block';
+        selectPaciente.innerHTML = '<option value="" disabled selected>-- Realice la búsqueda por DNI --</option>';
+        boxAlergias.style.display = 'none';
+        boxAlergias.innerHTML = '';
+        mostrarErrorAlerta(msg);
+      } finally {
+        btnBuscarDni.disabled = false;
+      }
+    }
+
+    btnBuscarDni.addEventListener('click', ejecutarBusquedaDni);
+
+    inputBuscarDni.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        ejecutarBusquedaDni();
+      }
+    });
+
+    // Autocompletar si viene dni= en la URL 
+    const urlParams = new URLSearchParams(window.location.search);
+    const dniQuery = urlParams.get('dni');
+    if (dniQuery) {
+      inputBuscarDni.value = dniQuery;
+      ejecutarBusquedaDni();
+    }
+
+    function limpiarSelect(select, label) {
+      select.innerHTML = '';
+      const opt = new Option(label, '', true, true);
+      opt.disabled = true;
+      select.appendChild(opt);
+    }
+
+    function cargarHabitaciones(idAla) {
+      limpiarSelect(habSelect, 'Seleccionar habitación...');
+      limpiarSelect(camaSelect, 'Seleccionar cama...');
+      habSelect.disabled = false;
+      camaSelect.disabled = true;
+
+      const filteredHab = habitaciones.filter(h => h.id_ala == idAla);
+      filteredHab.forEach(h => {
+        const opt = new Option(`Habitación ${h.numero}`, h.id_habitacion);
+        if (datosPrevios.id_habitacion == h.id_habitacion) {
+          opt.selected = true;
+        }
+        habSelect.appendChild(opt);
       });
     }
 
-    function dispararToastSuccess(mensaje) {
-      $('#toastSuccessTexto').text(mensaje);
-      const toastElement = document.getElementById('toastSuccess');
-      const bsToast = new bootstrap.Toast(toastElement, { delay: 4000 });
-      bsToast.show();
+    function cargarCamas(idHabitacion) {
+      limpiarSelect(camaSelect, 'Seleccionar cama...');
+      camaSelect.disabled = false;
+
+      const filteredCamas = camas.filter(c => c.id_habitacion == idHabitacion);
+      filteredCamas.forEach(c => {
+        const opt = new Option(`${c.numero} (${c.estado})`, c.id_cama);
+        const estado = c.estado.trim().toLowerCase();
+        if (!['libre', 'higienizada', 'disponible'].includes(estado)) {
+          opt.disabled = true;
+          opt.style.color = 'gray';
+        } else {
+          opt.style.color = 'green';
+        }
+        if (datosPrevios.id_cama == c.id_cama) {
+          opt.selected = true;
+        }
+        camaSelect.appendChild(opt);
+      });
     }
 
-    function mostrarToastError(mensaje) {
-      $('#toastErrorTexto').text(mensaje);
-      const errorElement = document.getElementById('toastError');
-      const bsToast = new bootstrap.Toast(errorElement, { delay: 4500 });
-      bsToast.show();
+    alaSelect.addEventListener('change', () => {
+      cargarHabitaciones(alaSelect.value);
+      clearError('ala');
+    });
+
+    habSelect.addEventListener('change', () => {
+      cargarCamas(habSelect.value);
+      clearError('habitacion');
+    });
+
+    if (datosPrevios.id_ala) {
+      cargarHabitaciones(datosPrevios.id_ala);
     }
+    if (datosPrevios.id_habitacion) {
+      cargarCamas(datosPrevios.id_habitacion);
+    }
+
+    document.getElementById('form-internacion').addEventListener('submit', function (e) {
+      const paciente = document.getElementById('id_paciente').value;
+      const fechaIngreso = fechaInput.value;
+      const motivo = document.getElementById('id_motivo').value;
+      const ala = alaSelect.value;
+      const habitacion = habSelect.value;
+      const cama = camaSelect.value;
+
+      let errores = 0;
+
+      if (!paciente) {
+        showError('paciente', 'Debe buscar y seleccionar un paciente.');
+        errores++;
+      }
+
+      if (!fechaIngreso) {
+        showError('fecha', 'Debe ingresar una fecha.');
+        errores++;
+      } else if (fechaIngreso > hoyISO) {
+        showError('fecha', 'La fecha no puede ser futura.');
+        errores++;
+      } else {
+        clearError('fecha');
+      }
+
+      if (!motivo) {
+        showError('motivo', 'Debe seleccionar un motivo.');
+        errores++;
+      } else {
+        clearError('motivo');
+      }
+
+      if (!ala) {
+        showError('ala', 'Debe seleccionar un ala.');
+        errores++;
+      }
+
+      if (!habitacion) {
+        showError('habitacion', 'Debe seleccionar una habitación.');
+        errores++;
+      }
+
+      if (!cama) {
+        showError('cama', 'Debe seleccionar una cama.');
+        errores++;
+      } else {
+        const camaSeleccionada = camas.find(c => c.id_cama == cama);
+        const estado = camaSeleccionada?.estado?.trim().toLowerCase();
+        if (!['libre', 'higienizada', 'disponible'].includes(estado)) {
+          showError('cama', 'La cama seleccionada no está disponible.');
+          errores++;
+        }
+      }
+
+      if (errores > 0) {
+        e.preventDefault();
+        mostrarErrorAlerta('Por favor complete todos los campos obligatorios antes de confirmar.');
+      }
+    });
+
+    function showError(id, mensaje) {
+      document.getElementById(`error-${id}`).textContent = mensaje;
+    }
+
+    function clearError(id) {
+      document.getElementById(`error-${id}`).textContent = '';
+    }
+
+    document.getElementById('id_paciente').addEventListener('change', () => clearError('paciente'));
+    document.getElementById('id_motivo').addEventListener('change', () => clearError('motivo'));
+    fechaInput.addEventListener('input', () => clearError('fecha'));

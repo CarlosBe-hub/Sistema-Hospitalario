@@ -4,18 +4,20 @@ const ObraSocial = require('../models/ObraSocialModel');
 const { Internacion, AltaMedica, MotivoInternacion, Cama, Habitacion, Ala } = require('../models');
 const { Op } = require('sequelize');
 
-// Mostrar vista principal de pacientes activos
+// Mostrar vista principal de pacientes activos e inactivos del padron
 const verActivos = async (req, res) => {
   try {
     const [pacientes, obrasSociales, internacionesFinalizadas] = await Promise.all([
       Paciente.findAll({
         where: {
-          estado: 'Activo',
           es_nn: false,
           dni: { [Op.notLike]: 'NN-%' }
         },
         include: [{ model: ObraSocial, as: 'obraSocial' }],
-        order: [['id_paciente', 'DESC']]
+        order: [
+          ['estado', 'ASC'],
+          ['id_paciente', 'DESC']
+        ]
       }),
       ObraSocial.findAll(),
       Internacion.findAll({
@@ -74,6 +76,8 @@ const verActivos = async (req, res) => {
     let errorMsg = null;
     if (req.query.error === 'dni') {
       errorMsg = 'El DNI ingresado ya se encuentra registrado por otro paciente.';
+    } else if (req.query.error === 'dni_inactivo') {
+      errorMsg = 'El paciente ya existe en el padrón con estado Inactivo. Buscalo en la tabla y cambiale el estado a Activo desde "Editar".';
     } else if (req.query.error === 'dni_edicion') {
       errorMsg = 'No se puede actualizar: El DNI ya pertenece a otro paciente.';
     } else if (req.query.error === 'campos_obligatorios') {
@@ -91,7 +95,7 @@ const verActivos = async (req, res) => {
       query: req.query
     });
   } catch (error) {
-    console.error('Error al cargar pacientes activos:', error);
+    console.error('Error al cargar pacientes:', error);
     res.status(500).send('Error al cargar la vista de pacientes');
   }
 };
@@ -121,6 +125,9 @@ const crearPaciente = async (req, res) => {
     const pacienteExistente = await Paciente.findOne({ where: { dni: dni.trim() } });
 
     if (pacienteExistente) {
+      if (pacienteExistente.estado === 'Inactivo') {
+        return res.redirect('/pacientes?error=dni_inactivo');
+      }
       return res.redirect('/pacientes?nuevo=1&error=dni');
     }
 

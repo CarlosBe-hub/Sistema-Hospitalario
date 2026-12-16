@@ -45,7 +45,7 @@ app.post('/login', authController.procesarLogin);
 app.get('/logout', authController.logout);
 
 // Proteger rutas según la matriz de roles
-app.use('/pacientes', checkRole(['admin', 'recepcion']), pacientesRoutes);
+app.use('/pacientes', pacientesRoutes);
 app.use('/admision', checkRole(['admin', 'recepcion']), admisionRoutes);
 app.use('/internacion', checkRole(['admin', 'recepcion', 'enfermero']), internacionRoutes);
 app.use('/habitaciones', checkRole(['admin', 'recepcion', 'enfermero']), habitacionesRoutes);

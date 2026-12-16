@@ -328,7 +328,17 @@ exports.detalleHistorial = async (req, res) => {
 
     const internacion = await Internacion.findByPk(id_internacion, {
       include: [
-        { model: Paciente, as: 'Paciente' },
+        { 
+          model: Paciente, 
+          as: 'Paciente',
+          include: [
+            {
+              model: PacienteAlergia,
+              as: 'AlergiasPaciente',
+              include: [{ model: Alergia, as: 'Alergia' }]
+            }
+          ]
+        },
         { 
           model: AltaMedica,
           include: [{ model: Medico }]

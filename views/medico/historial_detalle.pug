@@ -27,6 +27,22 @@ block content
             strong Período de Salida:
             p #{new Date(internacion.fecha_salida).toLocaleDateString('es-AR')}
 
+        hr.my-2
+        .row.mt-2
+          .col-12
+            strong.d-block.mb-1
+              i.bi.bi-exclamation-triangle-fill.text-danger.me-1
+              | Alergias Registradas del Paciente:
+            if internacion.Paciente && internacion.Paciente.AlergiasPaciente && internacion.Paciente.AlergiasPaciente.length > 0
+              .d-flex.flex-wrap.gap-2
+                each pa in internacion.Paciente.AlergiasPaciente
+                  span.badge.bg-danger.px-2.py-1
+                    | #{pa.Alergia ? pa.Alergia.nombre : 'Alergia'} (#{pa.severidad})
+                    if pa.observaciones
+                      |  — #{pa.observaciones}
+            else
+              span.text-muted.small Sin alergias registradas en su ficha.
+
     // Historial acumulado en la internación
     .row
       // Columna de Diagnósticos y Tratamientos

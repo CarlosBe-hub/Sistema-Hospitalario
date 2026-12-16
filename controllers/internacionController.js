@@ -6,21 +6,57 @@ const Ala = require("../models/AlaModel");
 const MotivoInternacion = require("../models/MotivoInternacionModel");
 const Admisiones = require("../models/AdmisionModel");
 const ObraSocial = require("../models/ObraSocialModel");
+const { PacienteAlergia, Alergia } = require("../models");
 const { Op } = require("sequelize");
+
+const obtenerInternaciones = async () => {
+  return await Internacion.findAll({
+    include: [
+      {
+        model: Paciente,
+        as: "Paciente",
+        attributes: ["id_paciente", "nombre", "apellido", "dni", "genero"],
+      },
+      {
+        model: Cama,
+        as: "Cama",
+        attributes: ["numero", "estado"],
+        include: [
+          {
+            model: Habitacion,
+            as: "Habitacion",
+            attributes: ["id_habitacion", "numero"],
+            include: [{ model: Ala, as: "Ala", attributes: ["nombre"] }],
+          },
+        ],
+      },
+      {
+        model: MotivoInternacion,
+        as: "MotivoInternacion",
+        attributes: ["descripcion"],
+      },
+    ],
+    order: [["fecha_ingreso", "DESC"]],
+  });
+};
 
 module.exports = {
   async formNuevaInternacion(req, res) {
     try {
-      const alas = await Ala.findAll();
-      const habitaciones = await Habitacion.findAll();
-      const camas = await Cama.findAll();
-      const motivos = await MotivoInternacion.findAll();
+      const [alas, habitaciones, camas, motivos, internaciones] = await Promise.all([
+        Ala.findAll(),
+        Habitacion.findAll(),
+        Cama.findAll(),
+        MotivoInternacion.findAll(),
+        obtenerInternaciones(),
+      ]);
 
       res.render("internacion/internacion", {
         alas,
         habitaciones,
         camas,
         motivos,
+        internaciones,
         datosPrevios: {},
         error: null,
       });
@@ -30,7 +66,7 @@ module.exports = {
     }
   },
 
-  // Buscar paciente por DNI
+  // Buscar paciente por DNI (incluyendo alergias registradas en su ficha)
   async buscarPacienteDni(req, res) {
     try {
       const { dni } = req.query;
@@ -45,13 +81,32 @@ module.exports = {
         include: [
           {
             model: Admisiones,
-            where: { estado: "activo" },
+            where: { estado: { [Op.in]: ["Activo", "activo"] } },
             required: true,
+          },
+          {
+            model: PacienteAlergia,
+            as: "AlergiasPaciente",
+            required: false,
+            include: [
+              {
+                model: Alergia,
+                as: "Alergia",
+                attributes: ["nombre", "categoria"],
+              },
+            ],
           },
         ],
       });
 
       if (paciente) {
+        const alergias = (paciente.AlergiasPaciente || []).map((pa) => ({
+          nombre: pa.Alergia ? pa.Alergia.nombre : "Alergia registrada",
+          categoria: pa.Alergia ? pa.Alergia.categoria : "",
+          severidad: pa.severidad,
+          observaciones: pa.observaciones || "",
+        }));
+
         return res.json({
           success: true,
           paciente: {
@@ -59,7 +114,8 @@ module.exports = {
             nombre: paciente.nombre,
             apellido: paciente.apellido,
             dni: paciente.dni,
-            genero: paciente.genero
+            genero: paciente.genero,
+            alergias,
           }
         });
       } else {
@@ -84,7 +140,7 @@ module.exports = {
 
       const paciente = await Paciente.findByPk(id_paciente);
 
-      // Verificar que el paciente tenga una admisión activa (tolerante a variaciones de caja)
+      // Verificar que el paciente tenga una admisión activa 
       const admisionActiva = await Admisiones.findOne({
         where: {
           id_paciente,
@@ -116,7 +172,7 @@ module.exports = {
         return await module.exports.renderFormularioConError(res, req.body, "La cama seleccionada no pertenece a la habitación elegida.");
       }
 
-      // Pasamos el estado a minúsculas para evitar rechazos por mayúsculas de carga
+      // Pasamos el estado a minúsculas para evitar rechazos por mayusculas de carga
       const estadoCama = cama.estado ? cama.estado.trim().toLowerCase() : '';
       if (!["libre", "higienizada", "disponible"].includes(estadoCama)) {
         return await module.exports.renderFormularioConError(res, req.body, "La cama seleccionada no está disponible.");
@@ -166,28 +222,12 @@ module.exports = {
 
   async listadoInternaciones(req, res) {
     try {
-      const internaciones = await Internacion.findAll({
-        include: [
-          {
-            model: Paciente, as: "Paciente", attributes: ["id_paciente", "nombre", "apellido", "dni", "genero"],
-          },
-          {
-            model: Cama, as: "Cama", attributes: ["numero", "estado"],
-            include: [{ model: Habitacion, as: "Habitacion", attributes: ["id_habitacion", "numero"], include: [{ model: Ala, as: "Ala", attributes: ["nombre"] }] }],
-          },
-          {
-            model: MotivoInternacion, as: "MotivoInternacion", attributes: ["descripcion"],
-          },
-        ],
-        order: [["fecha_ingreso", "DESC"]],
-      });
+      const [internaciones, obrasSociales, habitaciones] = await Promise.all([
+        obtenerInternaciones(),
+        ObraSocial.findAll({ order: [['nombre', 'ASC']] }),
+        Habitacion.findAll({ order: [['numero', 'ASC']] }),
+      ]);
 
-      const obrasSociales = await ObraSocial.findAll({ order: [['nombre', 'ASC']] });
-
-      //  Buscamos todas las habitaciones para enviarselas al modal
-      const habitaciones = await Habitacion.findAll({ order: [['numero', 'ASC']] });
-
-      // Modificamos el render para inyectar la variable 'habitaciones'
       res.render("internacion/internacionListado", { 
         internaciones,
         obrasSociales,
@@ -201,16 +241,20 @@ module.exports = {
 
   async renderFormularioConError(res, datosPrevios, error) {
     console.log("INTERNACIÓN RECHAZADA. MOTIVO:", error);
-    const alas = await Ala.findAll();
-    const habitaciones = await Habitacion.findAll();
-    const camas = await Cama.findAll();
-    const motivos = await MotivoInternacion.findAll();
+    const [alas, habitaciones, camas, motivos, internaciones] = await Promise.all([
+      Ala.findAll(),
+      Habitacion.findAll(),
+      Cama.findAll(),
+      MotivoInternacion.findAll(),
+      obtenerInternaciones(),
+    ]);
 
     res.render("internacion/internacion", {
       alas,
       habitaciones,
       camas,
       motivos,
+      internaciones,
       datosPrevios,
       error,
     });
@@ -259,7 +303,7 @@ module.exports = {
         }
       }
 
-      // Si se cumplen las 3 operaciones se confirman los cambios 
+      // Si se cumplen las 3 condiciones se confirman los cambios 
       await t.commit();
       return res.status(200).json({ message: 'La internación fue anulada y la cama ha sido liberada exitosamente.' });
     } catch (error) {
@@ -331,7 +375,6 @@ module.exports = {
         id_habitacion: id_nueva_habitacion,
         id_cama: id_nueva_cama
       }, { transaction: t });
-
 
       if (id_cama_vieja) {
         const camaVieja = await Cama.findByPk(id_cama_vieja, { transaction: t });

@@ -59,8 +59,8 @@ html
             i.bi.bi-house-door-fill.me-2
             | Inicio 
 
-          // Gestión Hospitalaria (Solo Admin y Recepción)
-          if ['admin', 'recepcion'].includes(user.rol)
+          // Gestión Hospitalaria (Admin, Recepción y consulta de Pacientes para Médico)
+          if ['admin', 'recepcion', 'medico'].includes(user.rol)
             small.text-white-50.px-3.text-uppercase.fw-bold.mt-3.mb-1
               i.bi.bi-building-gear.me-1
               | Gestión Hospitalaria
@@ -69,9 +69,10 @@ html
               i.bi.bi-people-fill.me-2
               | Pacientes 
 
-            a.nav-link.text-white(class=activePage == '/admision' ? 'fw-bold text-primary' : '', href='/admision')
-              i.bi.bi-journal-plus.me-2
-              | Admisión 
+            if ['admin', 'recepcion'].includes(user.rol)
+              a.nav-link.text-white(class=activePage == '/admision' ? 'fw-bold text-primary' : '', href='/admision')
+                i.bi.bi-journal-plus.me-2
+                | Admisión 
 
           // Internación y Camas (Admin, Recepción y Enfermería)
           if ['admin', 'recepcion', 'enfermero'].includes(user.rol)
@@ -211,8 +212,7 @@ html
       });
 
       // Respaldo inicial al cargar el DOM
-      $(function () {
-        $('table').each(function () {
+      $(function () {$('table').each(function () {
           formatearCeldasTabla(this);
         });
       });
