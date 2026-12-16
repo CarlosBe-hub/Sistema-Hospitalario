@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const { Usuario, Rol } = require('../models'); 
 
 const JWT_SECRET = process.env.JWT_SECRET || "secreto_super_seguro_hospital_ulp_2026";
+const getTimeoutMinutes = () => parseInt(process.env.SESSION_TIMEOUT_MINUTES, 10) || 10;
 
 module.exports = {
   // Mostrar la vista del formulario de Login
@@ -34,6 +35,8 @@ module.exports = {
         return res.render('login', { error: 'El correo electrónico o la contraseña son incorrectos.' });
       }
 
+      const timeoutMinutos = getTimeoutMinutes();
+
       const token = jwt.sign(
         { 
           id_usuario: usuario.id_usuario, 
@@ -41,13 +44,13 @@ module.exports = {
           rol: usuario.rol.nombre.toLowerCase()
         },
         JWT_SECRET,
-        { expiresIn: '8h' } 
+        { expiresIn: `${timeoutMinutos}m` } 
       );
 
       res.cookie('jwt', token, {
         httpOnly: true, 
         secure: false,  
-        maxAge: 8 * 60 * 60 * 1000 
+        maxAge: timeoutMinutos * 60 * 1000 
       });
 
       return res.redirect('/inicio?bienvenido=1');
