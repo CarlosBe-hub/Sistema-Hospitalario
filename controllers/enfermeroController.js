@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const { 
   sequelize, Internacion, Paciente, SignosVitales, HistorialMedico, 
   CuidadosEnfermeria, Cama, Habitacion, Enfermero,
-  Tratamiento, Medico, Alergia, PacienteAlergia, Usuario, Rol
+  Tratamiento, AdministracionTratamiento, Medico, Alergia, PacienteAlergia, Usuario, Rol
 } = require('../models');
 const { Op } = require('sequelize');
 
@@ -86,8 +86,26 @@ exports.detallePaciente = async (req, res) => {
         { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
         { 
           model: Tratamiento,
-          include: [{ model: Medico }]
+          include: [
+            { model: Medico },
+            { model: AdministracionTratamiento, as: 'Administraciones', include: [{ model: Enfermero }] }
+          ]
+        },
+        {
+          model: AdministracionTratamiento,
+          as: 'AdministracionesTratamiento',
+          include: [
+            { model: Enfermero },
+            { model: Tratamiento }
+          ]
         }
+      ],
+      order: [
+        [SignosVitales, 'fecha_hora', 'DESC'],
+        [HistorialMedico, 'fecha', 'DESC'],
+        [CuidadosEnfermeria, 'fecha', 'DESC'],
+        [Tratamiento, 'fecha_indicacion', 'DESC'],
+        [{ model: AdministracionTratamiento, as: 'AdministracionesTratamiento' }, 'fecha_hora', 'DESC']
       ]
     });
 
@@ -95,17 +113,92 @@ exports.detallePaciente = async (req, res) => {
       return res.status(404).json({ error: 'Internación no encontrada.' });
     }
 
-    const catalogoAlergias = await Alergia.findAll({
-      order: [['nombre', 'ASC']]
+    const [catalogoAlergias, enfermeros] = await Promise.all([
+      Alergia.findAll({ order: [['nombre', 'ASC']] }),
+      Enfermero.findAll()
+    ]);
+
+    const mapaEnfermeros = {};
+    enfermeros.forEach((e) => {
+      mapaEnfermeros[e.id_enfermero] = `${e.nombre} ${e.apellido}`;
     });
 
     res.render('enfermeria/detalle_evaluacion', { 
       internacion,
-      catalogoAlergias
+      catalogoAlergias,
+      mapaEnfermeros
     });
   } catch (error) {
     console.error('Error al obtener detalle:', error);
     res.status(500).json({ error: 'Error al cargar el detalle' });
+  }
+};
+
+// Registrar ejecución / administración de una indicación médica
+exports.registrarAdministracionTratamiento = async (req, res) => {
+  try {
+    const { id_tratamiento, id_internacion, estado, observaciones } = req.body;
+    const idEnfermeroReal = await resolverIdEnfermero(req, res);
+
+    if (!id_tratamiento || !id_internacion || !idEnfermeroReal) {
+      return res.status(400).json({ error: 'Faltan datos obligatorios para registrar la administración.' });
+    }
+
+    const internacion = await Internacion.findByPk(id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'La internación ya no se encuentra activa.' });
+    }
+
+    const tratamiento = await Tratamiento.findByPk(id_tratamiento);
+    if (!tratamiento) {
+      return res.status(404).json({ error: 'La indicación médica no existe.' });
+    }
+
+    const estadosPermitidos = ['Administrado', 'Rechazado por paciente', 'Suspendido / No aplicado'];
+    const estadoFinal = estadosPermitidos.includes(estado) ? estado : 'Administrado';
+
+    const registro = await AdministracionTratamiento.create({
+      id_tratamiento,
+      id_internacion,
+      id_enfermero: idEnfermeroReal,
+      fecha_hora: new Date(),
+      estado: estadoFinal,
+      observaciones: observaciones && observaciones.trim() ? observaciones.trim() : null
+    });
+
+    return res.status(200).json({
+      mensaje: `Tarea registrada como "${estadoFinal}" correctamente.`,
+      administracion: registro
+    });
+  } catch (error) {
+    console.error('Error al registrar administración de tratamiento:', error);
+    return res.status(500).json({ error: 'Error interno al registrar la administración.' });
+  }
+};
+
+// Eliminar registro de administración cargado por error
+exports.eliminarAdministracionTratamiento = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const registro = await AdministracionTratamiento.findByPk(id);
+
+    if (!registro) {
+      return res.status(404).json({ error: 'El registro de administración no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(registro.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await registro.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Registro de administración eliminado correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar administración de tratamiento:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar el registro.' });
   }
 };
 
@@ -145,7 +238,31 @@ exports.guardarAlergiaPaciente = async (req, res) => {
   }
 };
 
-// Historial Médico Inicial
+// Eliminar Alergia cargada por error
+exports.eliminarAlergiaPaciente = async (req, res) => {
+  try {
+    const { id_paciente, id_alergia } = req.params;
+
+    const registro = await PacienteAlergia.findOne({
+      where: { id_paciente, id_alergia }
+    });
+
+    if (!registro) {
+      return res.status(404).json({ error: 'El registro de alergia no existe o ya fue eliminado.' });
+    }
+
+    await registro.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Alergia eliminada correctamente de la ficha del paciente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar alergia del paciente:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar la alergia.' });
+  }
+};
+
+// Historial Médico / Evaluación de Enfermería
 exports.guardarHistorial = async (req, res) => {
   try {
     const { 
@@ -181,12 +298,38 @@ exports.guardarHistorial = async (req, res) => {
     });
 
     res.status(200).json({ 
-      mensaje: 'Historial médico inicial registrado correctamente.',
+      mensaje: 'Evaluación e historial de enfermería registrados correctamente.',
       historial: nuevoHistorial
     });
   } catch (error) {
     console.error('Error al guardar historial:', error);
     res.status(500).json({ error: 'Error al registrar el historial médico' });
+  }
+};
+
+// Eliminar Historial Médico cargado por error
+exports.eliminarHistorial = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const historial = await HistorialMedico.findByPk(id);
+
+    if (!historial) {
+      return res.status(404).json({ error: 'El registro de evaluación no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(historial.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await historial.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Evaluación eliminada correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar historial médico:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar el registro.' });
   }
 };
 
@@ -241,12 +384,38 @@ exports.guardarSignosVitales = async (req, res) => {
     });
 
     res.status(200).json({ 
-      mensaje: 'Signos vitales registrados correctamente.',
+      mensaje: 'Control de signos vitales registrado correctamente.',
       signos: nuevosSignos
     });
   } catch (error) {
     console.error('Error al guardar signos vitales:', error);
     res.status(500).json({ error: 'Error al registrar los signos vitales' });
+  }
+};
+
+// Eliminar Signos Vitales cargados por error
+exports.eliminarSignosVitales = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const signos = await SignosVitales.findByPk(id);
+
+    if (!signos) {
+      return res.status(404).json({ error: 'El registro de signos vitales no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(signos.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await signos.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Control de signos vitales eliminado correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar signos vitales:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar los signos vitales.' });
   }
 };
 
@@ -286,6 +455,32 @@ exports.guardarPlanCuidados = async (req, res) => {
   } catch (error) {
     console.error('Error al guardar plan de cuidados:', error);
     res.status(500).json({ error: 'Error al registrar el plan de cuidados' });
+  }
+};
+
+// Eliminar Plan de Cuidados cargado por error
+exports.eliminarPlanCuidados = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const cuidado = await CuidadosEnfermeria.findByPk(id);
+
+    if (!cuidado) {
+      return res.status(404).json({ error: 'El registro de cuidados no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(cuidado.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await cuidado.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Registro de cuidados eliminado correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar plan de cuidados:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar el cuidado de enfermería.' });
   }
 };
 
@@ -509,7 +704,7 @@ exports.cambiarEstadoEnfermero = async (req, res) => {
       { where: { id_enfermero } }
     );
 
-    res.redirect('/enfermeria/GestionEnfermero');
+    res.redirect('/enfermeria/GestionEnfermero?success=1');
   } catch (error) {
     console.error('Error al cambiar estado del enfermero:', error);
     res.status(500).send('Error interno al procesar el estado del profesional.');

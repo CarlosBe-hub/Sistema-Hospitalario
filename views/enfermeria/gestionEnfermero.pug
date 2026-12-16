@@ -1,113 +1,166 @@
 extends ../layout
 
 block content
-  .container-fluid.mt-4.px-4
-    h2.mb-3 Gestión de Enfermeros
+  // Notificaciones Toast
+  .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
+    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-check-circle-fill.me-2
+          | Operación realizada con éxito. Los datos del enfermero fueron actualizados.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-    // Cartel de Alerta de Validacion 
+  - const totalEnfermeros = enfermeros ? enfermeros.length : 0
+  - const totalActivos = enfermeros ? enfermeros.filter(e => e.estado === 'Activo').length : 0
+  - const totalInactivos = enfermeros ? enfermeros.filter(e => e.estado !== 'Activo').length : 0
+
+  .container-fluid.px-4.mt-4.pb-5
+    // Encabezado principal
+    .d-flex.flex-wrap.justify-content-between.align-items-center.gap-3.mb-4
+      div
+        h2.fw-bold.text-dark.mb-1
+          i.bi.bi-person-badge-fill.text-primary.me-2
+          | Gestión de Enfermeros
+        p.text-muted.mb-0 Administración del plantel de enfermería, matrículas y credenciales de acceso al sistema
+      button.btn.btn-primary.btn-lg.shadow-sm.fw-semibold#btnNuevoEnfermero(data-bs-toggle="modal", data-bs-target="#modalEnfermero")
+        i.bi.bi-plus-circle-fill.me-2
+        | Nuevo Enfermero
+
+    // Cartel de Alerta de Validación
     if errorMsg
-      .alert.alert-danger.alert-dismissible.fade.show(role="alert")
+      .alert.alert-danger.border-0.border-start.border-4.border-danger.shadow-sm.alert-dismissible.fade.show.mb-4(role="alert")
         i.bi.bi-exclamation-octagon-fill.me-2
         strong ¡Error! 
         | #{errorMsg}
-        button.btn-close(type="button" data-bs-dismiss="alert")
+        button.btn-close(type="button", data-bs-dismiss="alert", aria-label="Close")
 
-    .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
-      #toastSuccess.toast.align-items-center.text-white.bg-success.border-0(role="alert", aria-live="assertive", aria-atomic="true")
-        .d-flex
-          .toast-body
-            i.bi.bi-check-circle-fill.me-2
-            | Operación realizada con éxito. Los datos del enfermero y su acceso fueron guardados.
-          button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+    // Tarjetas de resumen rápido
+    .row.g-3.mb-4
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-primary.bg-opacity-10.text-primary.rounded-3.p-3.me-3
+              i.bi.bi-people-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Total Enfermeros
+              .fs-4.fw-bold.text-dark= totalEnfermeros
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-success.bg-opacity-10.text-success.rounded-3.p-3.me-3
+              i.bi.bi-person-check-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Activos en Servicio
+              .fs-4.fw-bold.text-success= totalActivos
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-secondary.bg-opacity-10.text-secondary.rounded-3.p-3.me-3
+              i.bi.bi-person-dash-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Dados de Baja
+              .fs-4.fw-bold.text-secondary= totalInactivos
 
-    button.btn.btn-primary.mb-4#btnNuevoEnfermero(data-bs-toggle="modal", data-bs-target="#modalEnfermero")
-      | + Nuevo Enfermero
-
-    // Tabla de Enfermeros
-    .table-responsive
-      table#tablaEnfermeros.table.table-striped.table-hover.align-middle
-        thead.table-light
-          tr
-            th ID
-            th DNI
-            th Nombre y Apellido
-            th Matrícula
-            th Estado
-            th Acciones
-        tbody
-          if enfermeros
-            each enfermero in enfermeros
+    // Tabla principal dentro de tarjeta
+    .card.border-0.shadow-sm.rounded-3
+      .card-body.p-4
+        .table-responsive
+          table#tablaEnfermeros.table.table-hover.align-middle.mb-0
+            thead.table-dark
               tr
-                td= enfermero.id_enfermero
-                td.fw-bold= enfermero.dni
-                td #{enfermero.nombre} #{enfermero.apellido}
-                td= enfermero.nro_matricula
-                td
-                  span(class=enfermero.estado === 'Activo' ? 'text-success' : 'text-danger')= enfermero.estado
-                td
-                  button.btn.btn-sm.btn-warning.text-dark.me-1.btn-editar(
-                    type="button"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalEnfermero"
-                    data-id=enfermero.id_enfermero
-                    data-id-usuario=enfermero.id_usuario || ''
-                    data-nombre=enfermero.nombre
-                    data-apellido=enfermero.apellido
-                    data-dni=enfermero.dni
-                    data-matricula=enfermero.nro_matricula
-                    data-email=enfermero.email || ''
-                  )
-                    i.bi.bi-pencil-square.me-1
-                    | Editar
-                  
-                  form(method="POST" action="/enfermeria/cambiar-estado" style="display:inline;")
-                    input(type="hidden" name="_method" value="PATCH")
-                    input(type="hidden" name="id_enfermero" value=enfermero.id_enfermero)
-                    if enfermero.estado === 'Activo'
-                      input(type="hidden" name="nuevo_estado" value="Inactivo")
-                      button.btn.btn-sm.btn-danger(type="submit" title="Dar de baja")
-                        i.bi.bi-toggle-on.me-1
-                        | Dar de baja
-                    else
-                      input(type="hidden" name="nuevo_estado" value="Activo")
-                      button.btn.btn-sm.btn-success(type="submit" title="Restaurar")
-                        i.bi.bi-toggle-off.me-1
-                        | Restaurar
+                th DNI
+                th Nombre y Apellido
+                th Matrícula
+                th Estado
+                th.text-end Acciones
+            tbody
+              if enfermeros
+                each enfermero in enfermeros
+                  tr
+                    td
+                      span.badge.bg-light.text-dark.border.font-monospace.fs-6
+                        i.bi.bi-person-vcard.text-muted.me-1
+                        | #{enfermero.dni || 'Sin DNI'}
+                    td.fw-semibold.text-dark
+                      | Enf. #{enfermero.nombre} #{enfermero.apellido}
+                    td
+                      span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.font-monospace.px-2.py-1
+                        | #{enfermero.nro_matricula}
+                    td
+                      if enfermero.estado === 'Activo'
+                        span.badge.rounded-pill.bg-success.px-3.py-2
+                          i.bi.bi-circle-fill.me-1(style="font-size: 0.5rem; vertical-align: middle;")
+                          | Activo
+                      else
+                        span.badge.rounded-pill.bg-secondary.px-3.py-2
+                          i.bi.bi-x-circle.me-1
+                          | Inactivo
+                    td.text-end.text-nowrap
+                      button.btn.btn-sm.btn-outline-warning.text-dark.me-1.btn-editar(
+                        type="button"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalEnfermero"
+                        data-id=enfermero.id_enfermero
+                        data-id-usuario=enfermero.id_usuario || ''
+                        data-nombre=enfermero.nombre
+                        data-apellido=enfermero.apellido
+                        data-dni=enfermero.dni
+                        data-matricula=enfermero.nro_matricula
+                        data-email=enfermero.email || ''
+                        title="Editar datos y credenciales"
+                      )
+                        i.bi.bi-pencil-square.me-1
+                        | Editar
+
+                      form(method="POST", action="/enfermeria/cambiar-estado?_method=PATCH", style="display:inline;")
+                        input(type="hidden", name="id_enfermero", value=enfermero.id_enfermero)
+                        if enfermero.estado === 'Activo'
+                          input(type="hidden", name="nuevo_estado", value="Inactivo")
+                          button.btn.btn-sm.btn-outline-danger(type="submit", title="Dar de baja lógica")
+                            i.bi.bi-person-x.me-1
+                            | Dar de baja
+                        else
+                          input(type="hidden", name="nuevo_estado", value="Activo")
+                          button.btn.btn-sm.btn-outline-success(type="submit", title="Reactivar enfermero")
+                            i.bi.bi-person-check.me-1
+                            | Restaurar
 
   // Modal único para Registrar / Editar Enfermero
-  .modal.fade#modalEnfermero(tabindex="-1" aria-hidden="true")
-    .modal-dialog
-      .modal-content
+  .modal.fade#modalEnfermero(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
         .modal-header#modalHeader.bg-primary.text-white
-          h5.modal-title#modalTitulo Registrar Nuevo Enfermero
-          button.btn-close.btn-close-white#btnCerrarModal(type="button" data-bs-dismiss="modal")
-        
-        form.needs-validation#formEnfermero(action="/enfermeria/crear" method="POST" novalidate)
-          input(type="hidden" name="id_enfermero" id="inputIdEnfermero")
-          input(type="hidden" name="id_usuario" id="inputIdUsuario")
-          
-          .modal-body
+          h5.modal-title.fw-bold#modalTitulo
+            i.bi.bi-person-plus-fill.me-2
+            | Registrar Nuevo Enfermero
+          button.btn-close.btn-close-white#btnCerrarModal(type="button", data-bs-dismiss="modal", aria-label="Close")
+
+        form.needs-validation#formEnfermero(action="/enfermeria/crear", method="POST", novalidate)
+          input(type="hidden", name="id_enfermero", id="inputIdEnfermero")
+          input(type="hidden", name="id_usuario", id="inputIdUsuario")
+
+          .modal-body.p-4
             .row.mb-3
               .col-md-6
-                label.form-label.fw-bold Nombre
-                input.form-control#inputNombre(type="text" name="nombre" required pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
+                label.form-label.fw-semibold Nombre
+                input.form-control#inputNombre(type="text", name="nombre", required, pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
                 .invalid-feedback Solo letras.
               .col-md-6
-                label.form-label.fw-bold Apellido
-                input.form-control#inputApellido(type="text" name="apellido" required pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
+                label.form-label.fw-semibold Apellido
+                input.form-control#inputApellido(type="text", name="apellido", required, pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
                 .invalid-feedback Solo letras.
-            
+
             .row.mb-3
               .col-md-6
-                label.form-label.fw-bold DNI (Sin puntos)
-                input.form-control#inputDni(type="text" name="dni" required pattern="[0-9]{7,9}" maxlength="9")
+                label.form-label.fw-semibold DNI (Sin puntos)
+                input.form-control#inputDni(type="text", name="dni", required, pattern="[0-9]{7,9}", maxlength="9")
                 .invalid-feedback DNI inválido.
               .col-md-6
-                label.form-label.fw-bold Matrícula
-                input.form-control#inputMatricula(type="text" name="nro_matricula" required)
+                label.form-label.fw-semibold Matrícula
+                input.form-control#inputMatricula(type="text", name="nro_matricula", required)
                 .invalid-feedback Requerido.
 
-            // Sección de Credenciales (visible al crear y al editar)
+            // Sección de Credenciales
             #bloqueCredenciales
               hr.my-3
               h6.fw-bold.text-primary.mb-3#tituloCredenciales
@@ -115,25 +168,29 @@ block content
                 | Credenciales de Acceso al Sistema
               .row.mb-2
                 .col-md-6
-                  label.form-label.fw-bold(for="inputEmail") Correo Electrónico
-                  input.form-control#inputEmail(type="email" name="email" required placeholder="enfermero@hospital.com")
+                  label.form-label.fw-semibold(for="inputEmail") Correo Electrónico
+                  input.form-control#inputEmail(type="email", name="email", required, placeholder="enfermero@hospital.com")
                   .invalid-feedback Ingrese un correo válido.
                 .col-md-6
-                  label.form-label.fw-bold(for="inputPassword" id="labelPassword") Contraseña
-                  input.form-control#inputPassword(type="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres")
+                  label.form-label.fw-semibold(for="inputPassword", id="labelPassword") Contraseña
+                  input.form-control#inputPassword(type="password", name="password", required, minlength="6", placeholder="Mínimo 6 caracteres")
                   .invalid-feedback Mínimo 6 caracteres.
                   small.text-muted.d-none#helpPassword Dejar vacío para mantener la contraseña actual.
 
-          .modal-footer
-            button.btn.btn-secondary(type="button" data-bs-dismiss="modal") Cerrar
-            button.btn.btn-primary(type="submit" id="btnGuardar") Guardar Enfermero
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cerrar
+            button.btn.btn-primary.fw-semibold(type="submit", id="btnGuardar")
+              i.bi.bi-check-lg.me-1
+              | Guardar Enfermero
 
 block scripts
   script.
     $(document).ready(function() {
-      // Inicializar DataTable
       $('#tablaEnfermeros').DataTable({
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' }
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' },
+        columnDefs: [
+          { orderable: false, targets: -1 }
+        ]
       });
 
       const urlParams = new URLSearchParams(window.location.search);
@@ -150,22 +207,21 @@ block scripts
       modal.addEventListener('show.bs.modal', function (event) {
         const boton = event.relatedTarget;
         $('#formEnfermero').removeClass('was-validated');
-        
+
         if (boton.classList.contains('btn-editar')) {
           const idUsuario = boton.getAttribute('data-id-usuario');
           const emailActual = boton.getAttribute('data-email');
 
-          $('#modalTitulo').text('Editar Enfermero');
+          $('#modalTitulo').html('<i class="bi bi-pencil-square me-2"></i>Editar Enfermero');
           $('#modalHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
           $('#btnCerrarModal').removeClass('btn-close-white');
           $('#formEnfermero').attr('action', '/enfermeria/editar');
-          
+
           $('#tituloCredenciales').removeClass('text-primary').addClass('text-dark');
           $('#labelPassword').text('Nueva Contraseña');
           $('#inputPassword').prop('required', false).val('').attr('placeholder', 'Sin cambios');
           $('#helpPassword').removeClass('d-none');
 
-          // Si ya tiene usuario asociado, el email es obligatorio; si es registro antiguo sin cuenta, es opcional
           $('#inputEmail').prop('required', Boolean(idUsuario)).val(emailActual || '');
 
           $('#inputIdEnfermero').val(boton.getAttribute('data-id'));
@@ -175,11 +231,11 @@ block scripts
           $('#inputDni').val(boton.getAttribute('data-dni'));
           $('#inputMatricula').val(boton.getAttribute('data-matricula'));
         } else {
-          $('#modalTitulo').text('Registrar Nuevo Enfermero');
+          $('#modalTitulo').html('<i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Enfermero');
           $('#modalHeader').removeClass('bg-warning text-dark').addClass('bg-primary text-white');
           $('#btnCerrarModal').addClass('btn-close-white');
           $('#formEnfermero').attr('action', '/enfermeria/crear');
-          
+
           $('#tituloCredenciales').removeClass('text-dark').addClass('text-primary');
           $('#labelPassword').text('Contraseña');
           $('#inputEmail').prop('required', true);
@@ -192,10 +248,9 @@ block scripts
         }
       });
 
-      // Validaciones visuales de Bootstrap en el formulario
       (function () {
-        'use strict'
-        var forms = document.querySelectorAll('.needs-validation')
+        'use strict';
+        var forms = document.querySelectorAll('.needs-validation');
         Array.prototype.slice.call(forms).forEach(function (form) {
           form.addEventListener('submit', function (event) {
             if (!form.checkValidity()) {

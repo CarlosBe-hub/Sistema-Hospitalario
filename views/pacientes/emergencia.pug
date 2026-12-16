@@ -16,13 +16,16 @@ block content
               | Se creará un registro temporal oculto del padrón general hasta su identificación. El sistema asignará automáticamente la primera cama disponible de la habitación elegida.
 
             if error
-              .alert.alert-danger= error
+              .alert.alert-danger.border-0.border-start.border-4.border-danger.shadow-sm
+                i.bi.bi-exclamation-octagon-fill.me-2
+                strong ¡No se pudo internar! 
+                | #{error}
 
             form(action='/emergencia/crear', method='POST')
               .row.mb-3
                 .col-md-6
                   label.form-label.fw-bold(for='id_motivo') Motivo de Internación
-                  select.form-select(name='id_motivo', required)
+                  select.form-select#id_motivo(name='id_motivo', required)
                     option(value='') Selecciona un motivo
                     each motivo in motivos
                       option(
@@ -31,8 +34,17 @@ block content
                       )= motivo.descripcion
 
                 .col-md-6
+                  label.form-label.fw-bold(for='genero') Género del Paciente
+                  select.form-select#genero(name='genero', required)
+                    option(value='', disabled, selected=(typeof genero === 'undefined' || !genero)) Selecciona el género...
+                    option(value='Masculino', selected=(typeof genero !== 'undefined' && genero === 'Masculino')) Masculino
+                    option(value='Femenino', selected=(typeof genero !== 'undefined' && genero === 'Femenino')) Femenino
+                    option(value='Otro', selected=(typeof genero !== 'undefined' && genero === 'Otro')) Otro
+
+              .row.mb-4
+                .col-md-6
                   label.form-label.fw-bold(for='id_habitacion') Habitación Disponible
-                  select.form-select(name='id_habitacion', required)
+                  select.form-select#id_habitacion(name='id_habitacion', required)
                     option(value='') Selecciona una habitación
                     each habitacion in habitaciones
                       - var nombreAla = habitacion.Ala ? habitacion.Ala.nombre : 'Sin Ala'
@@ -42,10 +54,9 @@ block content
                         selected=(typeof id_habitacion !== 'undefined' && id_habitacion == habitacion.id_habitacion)
                       )= `${nombreAla} - Hab. ${habitacion.numero} (${cantCamas} cama${cantCamas > 1 ? 's' : ''} libre${cantCamas > 1 ? 's' : ''})`
 
-              .row.mb-4
-                .col-md-12
+                .col-md-6
                   label.form-label.fw-bold(for='diagnostico') Diagnóstico (opcional)
-                  input.form-control(
+                  input.form-control#diagnostico(
                     type='text', 
                     name='diagnostico', 
                     placeholder='Observaciones iniciales del ingreso...',

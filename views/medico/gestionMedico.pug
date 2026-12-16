@@ -1,138 +1,198 @@
 extends ../layout
 
 block content
-  .container-fluid.mt-4.px-4
-    h2.mb-3 Gestión de Médicos
+  // Notificaciones Toast
+  .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
+    #toastSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-check-circle-fill.me-2
+          | Operación realizada con éxito. Los datos del médico fueron actualizados.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-    // Cartel de Alerta de Validacion(Errores del Backend)
+  - const totalMedicos = medicos ? medicos.length : 0
+  - const totalActivos = medicos ? medicos.filter(m => m.estado === 'Activo').length : 0
+  - const totalInactivos = medicos ? medicos.filter(m => m.estado !== 'Activo').length : 0
+
+  .container-fluid.px-4.mt-4.pb-5
+    // Encabezado principal
+    .d-flex.flex-wrap.justify-content-between.align-items-center.gap-3.mb-4
+      div
+        h2.fw-bold.text-dark.mb-1
+          i.bi.bi-person-vcard-fill.text-primary.me-2
+          | Gestión de Médicos
+        p.text-muted.mb-0 Administración del plantel médico, especialidades, guardias y credenciales de acceso
+      button.btn.btn-primary.btn-lg.shadow-sm.fw-semibold#btnNuevoMedico(data-bs-toggle="modal", data-bs-target="#modalMedico")
+        i.bi.bi-plus-circle-fill.me-2
+        | Nuevo Médico
+
+    // Cartel de Alerta de Validación 
     if errorMsg
-      .alert.alert-danger.alert-dismissible.fade.show(role="alert")
+      .alert.alert-danger.border-0.border-start.border-4.border-danger.shadow-sm.alert-dismissible.fade.show.mb-4(role="alert")
         i.bi.bi-exclamation-octagon-fill.me-2
         strong ¡Error! 
         | #{errorMsg}
-        button.btn-close(type="button" data-bs-dismiss="alert")
+        button.btn-close(type="button", data-bs-dismiss="alert", aria-label="Close")
 
-    .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
-      #toastSuccess.toast.align-items-center.text-white.bg-success.border-0(role="alert", aria-live="assertive", aria-atomic="true")
-        .d-flex
-          .toast-body
-            i.bi.bi-check-circle-fill.me-2
-            | Operación realizada con éxito. Los datos del médico y su acceso fueron guardados.
-          button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+    // Tarjetas de resumen rápido
+    .row.g-3.mb-4
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-primary.bg-opacity-10.text-primary.rounded-3.p-3.me-3
+              i.bi.bi-people-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Total Médicos
+              .fs-4.fw-bold.text-dark= totalMedicos
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-success.bg-opacity-10.text-success.rounded-3.p-3.me-3
+              i.bi.bi-person-check-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Activos en Servicio
+              .fs-4.fw-bold.text-success= totalActivos
+      .col-md-4
+        .card.border-0.shadow-sm.h-100
+          .card-body.d-flex.align-items-center
+            .bg-secondary.bg-opacity-10.text-secondary.rounded-3.p-3.me-3
+              i.bi.bi-person-dash-fill.fs-3
+            div
+              .text-muted.small.text-uppercase.fw-bold Dados de Baja
+              .fs-4.fw-bold.text-secondary= totalInactivos
 
-    button.btn.btn-primary.mb-4#btnNuevoMedico(data-bs-toggle="modal", data-bs-target="#modalMedico")
-      | + Nuevo Médico
-
-    // Tabla de Medicos
-    .table-responsive
-      table#tablaMedicos.table.table-striped.table-hover.align-middle
-        thead.table-light
-          tr
-            th ID
-            th DNI
-            th Nombre y Apellido
-            th Matrícula
-            th Especialidad
-            th Guardia
-            th Estado
-            th Acciones
-        tbody
-          if medicos
-            each medico in medicos
+    // Tabla principal dentro de tarjeta
+    .card.border-0.shadow-sm.rounded-3
+      .card-body.p-4
+        .table-responsive
+          table#tablaMedicos.table.table-hover.align-middle.mb-0
+            thead.table-dark
               tr
-                td= medico.id_medico
-                td.fw-bold= medico.dni
-                td #{medico.nombre} #{medico.apellido}
-                td= medico.nro_matricula
-                td= medico.especializacion
-                td= medico.guardia ? medico.guardia.nombre_guardia : "-"
-                td
-                  span(class=medico.estado === 'Activo' ? 'text-success' : 'text-danger')= medico.estado
-                td
-                  button.btn.btn-sm.btn-warning.text-dark.me-1.btn-editar(
-                    type="button"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalMedico"
-                    data-id=medico.id_medico
-                    data-id-usuario=medico.id_usuario || ''
-                    data-nombre=medico.nombre
-                    data-apellido=medico.apellido
-                    data-dni=medico.dni
-                    data-matricula=medico.nro_matricula
-                    data-especialidad=medico.id_especializacion
-                    data-guardia=medico.id_guardia
-                    data-email=medico.email || ''
-                  )
-                    i.bi.bi-pencil-square.me-1
-                    | Editar
-                  
-                  form(method="POST" action="/medico/cambiar-estado" style="display:inline;")
-                    input(type="hidden" name="_method" value="PATCH")
-                    input(type="hidden" name="id_medico" value=medico.id_medico)
-                    if medico.estado === 'Activo'
-                      input(type="hidden" name="nuevo_estado" value="Inactivo")
-                      button.btn.btn-sm.btn-danger(type="submit" title="Dar de baja")
-                        i.bi.bi-toggle-on.me-1
-                        | Dar de baja
-                    else
-                      input(type="hidden" name="nuevo_estado" value="Activo")
-                      button.btn.btn-sm.btn-success(type="submit" title="Restaurar")
-                        i.bi.bi-toggle-off.me-1
-                        | Restaurar
+                th DNI
+                th Nombre y Apellido
+                th Matrícula
+                th Especialidad
+                th Guardia
+                th Estado
+                th.text-end Acciones
+            tbody
+              if medicos
+                each medico in medicos
+                  tr
+                    td
+                      span.badge.bg-light.text-dark.border.font-monospace.fs-6
+                        i.bi.bi-person-vcard.text-muted.me-1
+                        | #{medico.dni || 'Sin DNI'}
+                    td.fw-semibold.text-dark
+                      | Dr/a. #{medico.nombre} #{medico.apellido}
+                    td
+                      span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.font-monospace.px-2.py-1
+                        | #{medico.nro_matricula}
+                    td
+                      span.text-dark= medico.especializacion || 'General'
+                    td
+                      if medico.guardia
+                        span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1
+                          i.bi.bi-clock.text-primary.me-1
+                          | #{medico.guardia.nombre_guardia}
+                      else
+                        span.text-muted.fst-italic Sin asignar
+                    td
+                      if medico.estado === 'Activo'
+                        span.badge.rounded-pill.bg-success.px-3.py-2
+                          i.bi.bi-circle-fill.me-1(style="font-size: 0.5rem; vertical-align: middle;")
+                          | Activo
+                      else
+                        span.badge.rounded-pill.bg-secondary.px-3.py-2
+                          i.bi.bi-x-circle.me-1
+                          | Inactivo
+                    td.text-end.text-nowrap
+                      button.btn.btn-sm.btn-outline-warning.text-dark.me-1.btn-editar(
+                        type="button"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalMedico"
+                        data-id=medico.id_medico
+                        data-id-usuario=medico.id_usuario || ''
+                        data-nombre=medico.nombre
+                        data-apellido=medico.apellido
+                        data-dni=medico.dni
+                        data-matricula=medico.nro_matricula
+                        data-especialidad=medico.id_especializacion
+                        data-guardia=medico.id_guardia
+                        data-email=medico.email || ''
+                        title="Editar datos y credenciales"
+                      )
+                        i.bi.bi-pencil-square.me-1
+                        | Editar
 
-  // Modal unico para Registrar / Editar Medico
-  .modal.fade#modalMedico(tabindex="-1" aria-hidden="true")
-    .modal-dialog
-      .modal-content
+                      form(method="POST", action="/medico/cambiar-estado?_method=PATCH", style="display:inline;")
+                        input(type="hidden", name="id_medico", value=medico.id_medico)
+                        if medico.estado === 'Activo'
+                          input(type="hidden", name="nuevo_estado", value="Inactivo")
+                          button.btn.btn-sm.btn-outline-danger(type="submit", title="Dar de baja lógica")
+                            i.bi.bi-person-x.me-1
+                            | Dar de baja
+                        else
+                          input(type="hidden", name="nuevo_estado", value="Activo")
+                          button.btn.btn-sm.btn-outline-success(type="submit", title="Reactivar médico")
+                            i.bi.bi-person-check.me-1
+                            | Restaurar
+
+  // Modal único para Registrar / Editar Médico
+  .modal.fade#modalMedico(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
         .modal-header#modalHeader.bg-primary.text-white
-          h5.modal-title#modalTitulo Registrar Nuevo Médico
-          button.btn-close.btn-close-white#btnCerrarModal(type="button" data-bs-dismiss="modal")
-        
-        form.needs-validation#formMedico(action="/medico/crear" method="POST" novalidate)
-          input(type="hidden" name="id_medico" id="inputIdMedico")
-          input(type="hidden" name="id_usuario" id="inputIdUsuario")
-          
-          .modal-body
+          h5.modal-title.fw-bold#modalTitulo
+            i.bi.bi-person-plus-fill.me-2
+            | Registrar Nuevo Médico
+          button.btn-close.btn-close-white#btnCerrarModal(type="button", data-bs-dismiss="modal", aria-label="Close")
+
+        form.needs-validation#formMedico(action="/medico/crear", method="POST", novalidate)
+          input(type="hidden", name="id_medico", id="inputIdMedico")
+          input(type="hidden", name="id_usuario", id="inputIdUsuario")
+
+          .modal-body.p-4
             .row.mb-3
               .col-md-6
-                label.form-label.fw-bold Nombre
-                input.form-control#inputNombre(type="text" name="nombre" required pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
+                label.form-label.fw-semibold Nombre
+                input.form-control#inputNombre(type="text", name="nombre", required, pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
                 .invalid-feedback Solo letras.
               .col-md-6
-                label.form-label.fw-bold Apellido
-                input.form-control#inputApellido(type="text" name="apellido" required pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
+                label.form-label.fw-semibold Apellido
+                input.form-control#inputApellido(type="text", name="apellido", required, pattern="^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$")
                 .invalid-feedback Solo letras.
-            
+
             .row.mb-3
               .col-md-6
-                label.form-label.fw-bold DNI (Sin puntos)
-                input.form-control#inputDni(type="text" name="dni" required pattern="[0-9]{7,9}" maxlength="9")
+                label.form-label.fw-semibold DNI (Sin puntos)
+                input.form-control#inputDni(type="text", name="dni", required, pattern="[0-9]{7,9}", maxlength="9")
                 .invalid-feedback DNI inválido.
               .col-md-6
-                label.form-label.fw-bold Matrícula
-                input.form-control#inputMatricula(type="text" name="nro_matricula" required)
+                label.form-label.fw-semibold Matrícula
+                input.form-control#inputMatricula(type="text", name="nro_matricula", required)
                 .invalid-feedback Requerido.
-            
+
             .row.mb-3
               .col-md-6
-                label.form-label.fw-bold Especialidad
-                select.form-select#selectEspecialidad(name="id_especializacion" required)
-                  option(value="" disabled selected) Seleccionar...
+                label.form-label.fw-semibold Especialidad
+                select.form-select#selectEspecialidad(name="id_especializacion", required)
+                  option(value="", disabled, selected) Seleccionar...
                   if especializaciones
                     each esp in especializaciones
                       option(value=esp.id_especializacion)= esp.nombre
                 .invalid-feedback Seleccione especialidad.
-              
+
               .col-md-6
-                label.form-label.fw-bold Turno / Guardia
-                select.form-select#selectGuardia(name="id_guardia" required)
-                  option(value="" disabled selected) Seleccionar Guardia...
+                label.form-label.fw-semibold Turno / Guardia
+                select.form-select#selectGuardia(name="id_guardia", required)
+                  option(value="", disabled, selected) Seleccionar Guardia...
                   if guardias
                     each guardia in guardias
                       option(value=guardia.id_turno)= guardia.nombre_guardia + " (" + guardia.hora_inicio + " - " + guardia.hora_fin + ")"
                 .invalid-feedback Seleccione un turno.
 
-            // Seccion de Credenciales 
+            // Sección de Credenciales
             #bloqueCredenciales
               hr.my-3
               h6.fw-bold.text-primary.mb-3#tituloCredenciales
@@ -140,24 +200,28 @@ block content
                 | Credenciales de Acceso al Sistema
               .row.mb-2
                 .col-md-6
-                  label.form-label.fw-bold(for="inputEmail") Correo Electrónico
-                  input.form-control#inputEmail(type="email" name="email" required placeholder="medico@hospital.com")
+                  label.form-label.fw-semibold(for="inputEmail") Correo Electrónico
+                  input.form-control#inputEmail(type="email", name="email", required, placeholder="medico@hospital.com")
                   .invalid-feedback Ingrese un correo válido.
                 .col-md-6
-                  label.form-label.fw-bold(for="inputPassword" id="labelPassword") Contraseña
-                  input.form-control#inputPassword(type="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres")
+                  label.form-label.fw-semibold(for="inputPassword", id="labelPassword") Contraseña
+                  input.form-control#inputPassword(type="password", name="password", required, minlength="6", placeholder="Mínimo 6 caracteres")
                   .invalid-feedback Mínimo 6 caracteres.
                   small.text-muted.d-none#helpPassword Dejar vacío para mantener la contraseña actual.
 
-          .modal-footer
-            button.btn.btn-secondary(type="button" data-bs-dismiss="modal") Cerrar
-            button.btn.btn-primary(type="submit" id="btnGuardar") Guardar Médico
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cerrar
+            button.btn.btn-primary.fw-semibold(type="submit", id="btnGuardar")
+              i.bi.bi-check-lg.me-1
+              | Guardar Médico
 
 block scripts
   script.
-    $(document).ready(function() {
-      $('#tablaMedicos').DataTable({
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' }
+    $(document).ready(function() {$('#tablaMedicos').DataTable({
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json' },
+        columnDefs: [
+          { orderable: false, targets: -1 }
+        ]
       });
 
       const urlParams = new URLSearchParams(window.location.search);
@@ -174,16 +238,16 @@ block scripts
       modal.addEventListener('show.bs.modal', function (event) {
         const boton = event.relatedTarget;
         $('#formMedico').removeClass('was-validated');
-        
+
         if (boton.classList.contains('btn-editar')) {
           const idUsuario = boton.getAttribute('data-id-usuario');
           const emailActual = boton.getAttribute('data-email');
 
-          $('#modalTitulo').text('Editar Médico');
+          $('#modalTitulo').html('<i class="bi bi-pencil-square me-2"></i>Editar Médico');
           $('#modalHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
           $('#btnCerrarModal').removeClass('btn-close-white');
           $('#formMedico').attr('action', '/medico/editar');
-          
+
           $('#tituloCredenciales').removeClass('text-primary').addClass('text-dark');
           $('#labelPassword').text('Nueva Contraseña');
           $('#inputPassword').prop('required', false).val('').attr('placeholder', 'Sin cambios');
@@ -200,11 +264,11 @@ block scripts
           $('#selectEspecialidad').val(boton.getAttribute('data-especialidad'));
           $('#selectGuardia').val(boton.getAttribute('data-guardia'));
         } else {
-          $('#modalTitulo').text('Registrar Nuevo Médico');
+          $('#modalTitulo').html('<i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Médico');
           $('#modalHeader').removeClass('bg-warning text-dark').addClass('bg-primary text-white');
           $('#btnCerrarModal').addClass('btn-close-white');
           $('#formMedico').attr('action', '/medico/crear');
-          
+
           $('#tituloCredenciales').removeClass('text-dark').addClass('text-primary');
           $('#labelPassword').text('Contraseña');
           $('#inputEmail').prop('required', true);
@@ -218,8 +282,8 @@ block scripts
       });
 
       (function () {
-        'use strict'
-        var forms = document.querySelectorAll('.needs-validation')
+        'use strict';
+        var forms = document.querySelectorAll('.needs-validation');
         Array.prototype.slice.call(forms).forEach(function (form) {
           form.addEventListener('submit', function (event) {
             if (!form.checkValidity()) {

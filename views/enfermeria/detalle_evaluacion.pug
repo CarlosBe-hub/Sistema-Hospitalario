@@ -17,17 +17,17 @@ block content
           span#toastErrorTexto Ocurrió un error inesperado.
         button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
 
-  .container.mt-4
-    .d-flex.justify-content-between.align-items-center.mb-4
-      h2 
-        i.bi.bi-person-lines-fill.me-2
+  .container.mt-4.pb-4
+    .d-flex.justify-content-between.align-items-center.mb-3
+      h2.mb-0
+        i.bi.bi-person-lines-fill.me-2.text-primary
         | Evaluación de Enfermería
       a.btn.btn-outline-secondary(href="/enfermeria") Volver al listado
 
     // Tarjeta de Información del Paciente
-    .card.mb-3.shadow-sm
-      .card-body
-        .row
+    .card.mb-3.shadow-sm.border-start.border-primary.border-4
+      .card-body.py-2.px-3
+        .row.align-items-center
           .col-md-3
             strong Paciente: 
             | #{internacion.Paciente.nombre} #{internacion.Paciente.apellido}
@@ -46,135 +46,228 @@ block content
 
     // Cartel de Alerta si el paciente tiene alergias
     if internacion.Paciente.AlergiasPaciente && internacion.Paciente.AlergiasPaciente.length > 0
-      .alert.alert-danger.shadow-sm.mb-4
+      .alert.alert-danger.py-2.px-3.shadow-sm.mb-3
         i.bi.bi-exclamation-triangle-fill.me-2
         strong ¡ATENCIÓN — ALERGIAS REGISTRADAS!: 
         each pa in internacion.Paciente.AlergiasPaciente
           span.badge.bg-dark.ms-2 #{pa.Alergia ? pa.Alergia.nombre : 'Alergia'} (#{pa.severidad})
 
-    // Pestañas de Evaluación
+    // Pestañas Principales de Evaluación
     ul.nav.nav-tabs#evaluacionTabs(role="tablist")
       li.nav-item(role="presentation")
-        button.nav-link.active#signos-tab(data-bs-toggle="tab", data-bs-target="#signos", type="button", role="tab") Signos Vitales
+        button.nav-link.active#signos-tab(data-bs-toggle="tab", data-bs-target="#signos", type="button", role="tab")
+          i.bi.bi-activity.me-1
+          | Signos Vitales
       li.nav-item(role="presentation")
-        button.nav-link#historial-tab(data-bs-toggle="tab", data-bs-target="#historial", type="button", role="tab") Historial Médico Inicial
+        button.nav-link#historial-tab(data-bs-toggle="tab", data-bs-target="#historial", type="button", role="tab")
+          i.bi.bi-journal-medical.me-1
+          | Valoración / Historial Inicial
       li.nav-item(role="presentation")
         button.nav-link#alergias-tab(data-bs-toggle="tab", data-bs-target="#alergias", type="button", role="tab")
           i.bi.bi-shield-exclamation.me-1.text-danger
           | Alergias
       li.nav-item(role="presentation")
-        button.nav-link#cuidados-tab(data-bs-toggle="tab", data-bs-target="#cuidados", type="button", role="tab") Plan de Cuidados y Medicación
+        button.nav-link#cuidados-tab(data-bs-toggle="tab", data-bs-target="#cuidados", type="button", role="tab")
+          i.bi.bi-capsule.me-1
+          | Plan de Cuidados y Medicación
 
-    .tab-content.p-4.border.border-top-0.bg-white.shadow-sm#evaluacionTabsContent
-      
-      // Signos Vitales 
+    .tab-content.p-3.p-md-4.border.border-top-0.bg-white.shadow-sm#evaluacionTabsContent
+
       .tab-pane.fade.show.active#signos(role="tabpanel")
-        - var ultimoControl = (internacion.SignosVitales && internacion.SignosVitales.length > 0) ? internacion.SignosVitales[0] : {}
-        if ultimoControl.id_signos
-          h5.text-success Signos Vitales Registrados
-        else
-          h5 Registrar Signos Vitales
+        if internacion.estado === 'Activa'
+          h5.mb-2 Registrar Nuevo Control de Signos Vitales
+          form#formSignos.p-3.bg-light.border.rounded.mb-3
+            input(type="hidden", name="id_internacion", value=internacion.id_internacion)
+            input(type="hidden", name="id_paciente", value=internacion.id_paciente)
+            input(type="hidden", name="id_enfermero", value="1")
 
-        form#formSignos
-          input(type="hidden", name="id_internacion", value=internacion.id_internacion)
-          input(type="hidden", name="id_paciente", value=internacion.id_paciente)
-          input(type="hidden", name="id_enfermero", value="1") 
-          
-          .row.mb-3
-            .col-md-3
-              label.form-label Presión Arterial
-              input.form-control(type="text", name="presion_arterial", placeholder="Ej: 120/80", pattern="^[0-9]{2,3}/[0-9]{2,3}$", title="Formato requerido: Sistólica/Diastólica (Ej: 120/80)", value=ultimoControl.presion_arterial, required=!ultimoControl.id_signos, readonly=ultimoControl.id_signos)
-            .col-md-3
-              label.form-label Frecuencia Cardíaca
-              input.form-control(type="number", name="frecuencia_cardiaca", placeholder="Latidos por min", min="20", max="250", value=ultimoControl.frecuencia_cardiaca, required=!ultimoControl.id_signos, readonly=ultimoControl.id_signos)
-            .col-md-3
-              label.form-label Frecuencia Respiratoria
-              input.form-control(type="number", name="frecuencia_respiratoria", placeholder="Resp por min", min="5", max="80", value=ultimoControl.frecuencia_respiratoria, required=!ultimoControl.id_signos, readonly=ultimoControl.id_signos)
-            .col-md-3
-              label.form-label Temperatura (°C)
-              input.form-control(type="number", step="0.1", min="30", max="45", name="temperatura", placeholder="Ej: 36.5", value=ultimoControl.temperatura, required=!ultimoControl.id_signos, readonly=ultimoControl.id_signos)
-          
-          .mb-3
-            label.form-label Aspecto General
-            input.form-control(type="text", name="aspecto_general", placeholder="Color de piel, nivel de consciencia, etc.", value=ultimoControl.aspecto_general, readonly=ultimoControl.id_signos)
-          
-          if !ultimoControl.id_signos
-            button.btn.btn-primary.fw-bold(type="submit")
-              i.bi.bi-check2-circle.me-1
-              | Guardar Signos Vitales
+            .row.g-2.mb-2
+              .col-md-3
+                label.form-label.small.fw-semibold.mb-1 Presión Arterial
+                input.form-control.form-control-sm(type="text", name="presion_arterial", placeholder="Ej: 120/80", pattern="^[0-9]{2,3}/[0-9]{2,3}$", title="Formato requerido: Sistólica/Diastólica (Ej: 120/80)", required)
+              .col-md-3
+                label.form-label.small.fw-semibold.mb-1 Frecuencia Cardíaca (lpm)
+                input.form-control.form-control-sm(type="number", name="frecuencia_cardiaca", placeholder="Ej: 75", min="20", max="250", required)
+              .col-md-3
+                label.form-label.small.fw-semibold.mb-1 Frecuencia Respiratoria (rpm)
+                input.form-control.form-control-sm(type="number", name="frecuencia_respiratoria", placeholder="Ej: 18", min="5", max="80", required)
+              .col-md-3
+                label.form-label.small.fw-semibold.mb-1 Temperatura (°C)
+                input.form-control.form-control-sm(type="number", step="0.1", min="30", max="45", name="temperatura", placeholder="Ej: 36.5", required)
 
-      // Historial Médico Inicial
+            .row.g-2.align-items-end
+              .col-md-9
+                label.form-label.small.fw-semibold.mb-1 Aspecto General y Observaciones
+                input.form-control.form-control-sm(type="text", name="aspecto_general", placeholder="Color de piel, nivel de consciencia, dolor referido, etc.")
+              .col-md-3
+                button.btn.btn-primary.btn-sm.w-100.fw-bold(type="submit")
+                  i.bi.bi-plus-circle.me-1
+                  | Registrar Signos Vitales
+
+        h5.mb-2
+          i.bi.bi-clock-history.me-2.text-primary
+          | Historial de Controles de Signos Vitales
+        .table-responsive
+          table.table.table-sm.table-bordered.table-striped.table-hover.align-middle.mb-0.tabla-paginada(data-page-size="5")
+            thead.table-dark
+              tr
+                th Fecha y Hora
+                th Enfermero/a
+                th Presión Art.
+                th Frec. Cardíaca
+                th Frec. Resp.
+                th Temp. (°C)
+                th Aspecto General
+                if internacion.estado === 'Activa'
+                  th.text-end Acciones
+            tbody
+              if internacion.SignosVitales && internacion.SignosVitales.length > 0
+                each sv in internacion.SignosVitales
+                  - var idSignos = sv.id_signos || sv.id
+                  - var fechaSv = sv.fecha_hora ? new Date(sv.fecha_hora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
+                  tr
+                    td.text-nowrap
+                      i.bi.bi-calendar-event.text-muted.me-1
+                      | #{fechaSv} hs
+                    td.text-nowrap
+                      span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.px-2.py-1
+                        i.bi.bi-person-badge.me-1
+                        | #{sv.Enfermero ? 'Enf. ' + sv.Enfermero.nombre + ' ' + sv.Enfermero.apellido : 'Enfermería'}
+                    td.fw-semibold #{sv.presion_arterial || 'N/D'}
+                    td #{sv.frecuencia_cardiaca ? sv.frecuencia_cardiaca + ' lpm' : 'N/D'}
+                    td #{sv.frecuencia_respiratoria ? sv.frecuencia_respiratoria + ' rpm' : 'N/D'}
+                    td(class=(sv.temperatura >= 38 ? 'text-danger fw-bold' : '')) #{sv.temperatura ? sv.temperatura + ' °C' : 'N/D'}
+                    td #{sv.aspecto_general || '-'}
+                    if internacion.estado === 'Activa'
+                      td.text-end.text-nowrap
+                        button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/signos-vitales/${idSignos}`, data-tipo="el control de signos vitales", data-tab="#signos", title="Eliminar control cargado por error")
+                          i.bi.bi-trash3-fill.me-1
+                          | Eliminar
+              else
+                tr.fila-vacia
+                  td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 8 : 7)) Aún no se han registrado controles de signos vitales en esta internación.
+
       .tab-pane.fade#historial(role="tabpanel")
-        - var hClinico = (internacion.HistorialMedicos && internacion.HistorialMedicos.length > 0) ? internacion.HistorialMedicos[0] : {}
-        if hClinico.id_historialmedico
-          h5.text-success Historial Clínico de Ingreso Registrado
-        else
-          h5 Historial Clínico de Ingreso
+        if internacion.estado === 'Activa'
+          h5.mb-2 Registrar Nueva Valoración / Antecedentes del Paciente
+          form#formHistorial.p-3.bg-light.border.rounded.mb-3
+            input(type="hidden", name="id_internacion", value=internacion.id_internacion)
+            input(type="hidden", name="id_paciente", value=internacion.id_paciente)
+            input(type="hidden", name="id_enfermero", value="1")
 
-        form#formHistorial
-          input(type="hidden", name="id_internacion", value=internacion.id_internacion)
-          input(type="hidden", name="id_paciente", value=internacion.id_paciente)
-          input(type="hidden", name="id_enfermero", value="1")
+            .row.g-2.mb-2
+              .col-md-6
+                label.form-label.small.fw-semibold.mb-1 Motivo de Consulta / Relato del Paciente
+                input.form-control.form-control-sm(type="text", name="motivo_internacion", placeholder="Ej: Dolor abdominal agudo desde hace 6 horas", required)
+              .col-md-6
+                label.form-label.small.fw-semibold.mb-1 Síntomas Principales
+                input.form-control.form-control-sm(type="text", name="sintomas_principales", placeholder="Ej: Náuseas, fiebre, decaimiento", required)
 
-          .row.mb-3
-            .col-md-6
-              label.form-label Motivo de Consulta / Relato del Paciente
-              input.form-control(type="text", name="motivo_internacion", value=hClinico.motivo_internacion, required=!hClinico.id_historialmedico, readonly=hClinico.id_historialmedico)
-            .col-md-6
-              label.form-label Síntomas Principales
-              input.form-control(type="text", name="sintomas_principales", value=hClinico.sintomas_principales, required=!hClinico.id_historialmedico, readonly=hClinico.id_historialmedico)
+            .row.g-2.mb-2
+              .col-md-6
+                label.form-label.small.fw-semibold.mb-1 Enfermedades Previas
+                input.form-control.form-control-sm(type="text", name="enfermedades_previas", placeholder="Ej: Hipertensión arterial, diabetes tipo 2...")
+              .col-md-6
+                label.form-label.small.fw-semibold.mb-1 Medicamentos Actuales
+                input.form-control.form-control-sm(type="text", name="medicamentos_actuales", placeholder="Ej: Enalapril 10mg c/12hs, Metformina...")
 
-          .row.mb-3
-            .col-md-6
-              label.form-label Enfermedades Previas
-              textarea.form-control(name="enfermedades_previas", rows="2", readonly=hClinico.id_historialmedico)= hClinico.enfermedades_previas
-            .col-md-6
-              label.form-label Medicamentos Actuales
-              textarea.form-control(name="medicamentos_actuales", rows="2", readonly=hClinico.id_historialmedico)= hClinico.medicamentos_actuales
+            .row.g-2.align-items-end
+              .col-md-4
+                label.form-label.small.fw-semibold.mb-1 Cirugías Previas
+                input.form-control.form-control-sm(type="text", name="cirugias", placeholder="Ej: Apendicectomía, ninguna...")
+              .col-md-5
+                label.form-label.small.fw-semibold.mb-1 Antecedentes Familiares
+                input.form-control.form-control-sm(type="text", name="antecedentes_familiares", placeholder="Ej: Cardiopatías, diabetes...")
+              .col-md-3
+                button.btn.btn-primary.btn-sm.w-100.fw-bold(type="submit")
+                  i.bi.bi-plus-circle.me-1
+                  | Guardar Valoración
 
-          .row.mb-3
-            .col-md-6
-              label.form-label Cirugías Previas
-              input.form-control(type="text", name="cirugias", placeholder="Ej: Apendicectomía, ninguna...", value=hClinico.cirugias, readonly=hClinico.id_historialmedico)
-            .col-md-6
-              label.form-label Antecedentes Familiares
-              input.form-control(type="text", name="antecedentes_familiares", placeholder="Ej: Hipertensión, diabetes...", value=hClinico.antecedentes_familiares, readonly=hClinico.id_historialmedico)
+        h5.mb-2
+          i.bi.bi-clock-history.me-2.text-primary
+          | Historial de Valoraciones Registradas
+        - const listaHistoriales = internacion.HistorialMedicos || internacion.HistorialMedico || []
+        .table-responsive
+          table.table.table-sm.table-bordered.table-striped.table-hover.align-middle.mb-0.tabla-paginada(data-page-size="5")
+            thead.table-dark
+              tr
+                th Fecha y Hora
+                th Enfermero/a
+                th Motivo / Síntomas
+                th Enf. Previas y Medicación
+                th Cirugías / Ant. Familiares
+                if internacion.estado === 'Activa'
+                  th.text-end Acciones
+            tbody
+              if listaHistoriales.length > 0
+                each h in listaHistoriales
+                  - var idHist = h.id_historialmedico || h.id_historial || h.id
+                  - var fechaHist = h.fecha ? new Date(h.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
+                  - var nombreEnf = (mapaEnfermeros && mapaEnfermeros[h.id_enfermero]) ? 'Enf. ' + mapaEnfermeros[h.id_enfermero] : 'Enfermería'
+                  tr
+                    td.text-nowrap
+                      i.bi.bi-calendar-event.text-muted.me-1
+                      | #{fechaHist} hs
+                    td.text-nowrap
+                      span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.px-2.py-1
+                        i.bi.bi-person-badge.me-1
+                        | #{nombreEnf}
+                    td
+                      div.fw-semibold #{h.motivo_internacion || '-'}
+                      small.text-muted Síntomas: #{h.sintomas_principales || '-'}
+                    td
+                      div.small
+                        strong Previas: 
+                        | #{h.enfermedades_previas || 'Ninguna'}
+                      div.small.text-muted
+                        strong Medicación: 
+                        | #{h.medicamentos_actuales || 'Ninguna'}
+                    td
+                      div.small
+                        strong Cirugías: 
+                        | #{h.cirugias || 'Ninguna'}
+                      div.small.text-muted
+                        strong Familiares: 
+                        | #{h.antecedentes_familiares || 'Ninguno'}
+                    if internacion.estado === 'Activa'
+                      td.text-end.text-nowrap
+                        button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/historial/${idHist}`, data-tipo="la valoración / historial de enfermería", data-tab="#historial", title="Eliminar valoración cargada por error")
+                          i.bi.bi-trash3-fill.me-1
+                          | Eliminar
+              else
+                tr.fila-vacia
+                  td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 6 : 5)) Aún no se han registrado valoraciones iniciales en esta internación.
 
-          if !hClinico.id_historialmedico
-            button.btn.btn-primary.fw-bold(type="submit")
-              i.bi.bi-check2-circle.me-1
-              | Guardar Historial Médico
 
-      // Alergias
       .tab-pane.fade#alergias(role="tabpanel")
-        h5.mb-3 Registrar Alergia en Ficha del Paciente
-        form#formAlergia.p-3.bg-light.border.rounded.mb-4
+        h5.mb-2 Registrar Alergia en Ficha del Paciente
+        form#formAlergia.p-3.bg-light.border.rounded.mb-3
           input(type="hidden", name="id_paciente", value=internacion.id_paciente)
-          .row.g-3.align-items-end
+          .row.g-2.align-items-end
             .col-md-4
-              label.form-label.fw-bold Alergia / Agente
-              select.form-select(name="id_alergia", required)
+              label.form-label.small.fw-bold.mb-1 Alergia / Agente
+              select.form-select.form-select-sm(name="id_alergia", required)
                 option(value="" disabled selected) Seleccione del catálogo...
                 if catalogoAlergias
                   each al in catalogoAlergias
                     option(value=al.id_alergia) #{al.nombre} (#{al.categoria})
             .col-md-3
-              label.form-label.fw-bold Severidad
-              select.form-select(name="severidad", required)
+              label.form-label.small.fw-bold.mb-1 Severidad
+              select.form-select.form-select-sm(name="severidad", required)
                 option(value="Leve") Leve
                 option(value="Moderada" selected) Moderada
                 option(value="Grave") Grave
             .col-md-3
-              label.form-label.fw-bold Observaciones
-              input.form-control(type="text", name="observaciones", placeholder="Ej: Rash cutáneo, edema...")
+              label.form-label.small.fw-bold.mb-1 Observaciones
+              input.form-control.form-control-sm(type="text", name="observaciones", placeholder="Ej: Rash cutáneo, edema...")
             .col-md-2
-              button.btn.btn-danger.w-100.fw-bold(type="submit")
+              button.btn.btn-danger.btn-sm.w-100.fw-bold(type="submit")
                 i.bi.bi-plus-circle.me-1
                 | Agregar
 
-        h5 Alergias Registradas del Paciente
+        h5.mb-2 Alergias Registradas del Paciente
         .table-responsive
-          table.table.table-bordered.table-striped.mt-2
+          table.table.table-sm.table-bordered.table-striped.align-middle.mb-0.tabla-paginada(data-page-size="5")
             thead.table-dark
               tr
                 th Alergia
@@ -182,6 +275,8 @@ block content
                 th Severidad
                 th Observaciones
                 th Fecha Registro
+                if internacion.estado === 'Activa'
+                  th.text-end Acciones
             tbody
               if internacion.Paciente.AlergiasPaciente && internacion.Paciente.AlergiasPaciente.length > 0
                 each pa in internacion.Paciente.AlergiasPaciente
@@ -197,89 +292,271 @@ block content
                         span.badge.bg-info.text-dark Leve
                     td #{pa.observaciones || '-'}
                     td #{pa.fecha_registro ? new Date(pa.fecha_registro).toLocaleDateString('es-AR') : '-'}
+                    if internacion.estado === 'Activa'
+                      td.text-end.text-nowrap
+                        button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/alergia/${pa.id_paciente}/${pa.id_alergia}`, data-tipo=`la alergia "${pa.Alergia ? pa.Alergia.nombre : 'seleccionada'}"`, data-tab="#alergias", title="Eliminar alergia cargada por error")
+                          i.bi.bi-trash3-fill.me-1
+                          | Eliminar
               else
-                tr
-                  td.text-center.text-muted(colspan="5") El paciente no posee alergias registradas.
+                tr.fila-vacia
+                  td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 6 : 5)) El paciente no posee alergias registradas.
 
-      // Plan de Cuidados
       .tab-pane.fade#cuidados(role="tabpanel")
-        // Indicaciones Médicas vigentes (Solo lectura)
-        h5.text-primary.mb-2
-          i.bi.bi-clipboard2-pulse.me-1
-          | Indicaciones Médicas Vigentes (Solo Lectura)
-        .table-responsive.mb-4
-          table.table.table-sm.table-bordered.bg-light
-            thead.table-secondary
-              tr
-                th Fecha Indicación
-                th Médico
-                th Medicamentos y Dosis
-                th Terapias / Procedimientos
-                th Control del Dolor
-            tbody
-              if internacion.Tratamientos && internacion.Tratamientos.length > 0
-                each trat in internacion.Tratamientos
-                  tr
-                    td #{new Date(trat.fecha_indicacion).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\ba\.?\s*m\.?/i, 'AM').replace(/\bp\.?\s*m\.?/i, 'PM')}
-                    td #{trat.Medico ? trat.Medico.nombre + ' ' + trat.Medico.apellido : 'Médico de Guardia'}
-                    td.fw-bold #{trat.medicamentos_dosis || '-'}
-                    td #{trat.terapias_procedimientos || '-'}
-                    td #{trat.control_dolor || '-'}
-              else
-                tr
-                  td.text-center.text-muted(colspan="5") El médico aún no ha cargado indicaciones farmacológicas para esta internación.
-
-        hr
-
-        h5.mb-3 Registrar Nuevo Cuidado / Administración de Medicación
-        form#formCuidados.p-3.bg-light.border.rounded.mb-4
-          input(type="hidden", name="id_internacion", value=internacion.id_internacion)
-          input(type="hidden", name="id_paciente", value=internacion.id_paciente)
-          input(type="hidden", name="id_enfermero", value="1")
-
-          .mb-3
-            label.form-label.fw-bold Plan de Cuidados / Acciones Realizadas
-            textarea.form-control(name="plan_cuidados", rows="2", placeholder="Ej: Control de vía periférica, curación de herida, higiene...", required)
-          
-          .row.mb-3
-            .col-md-6
-              label.form-label.fw-bold Intervenciones Clínicas
-              textarea.form-control(name="intervenciones", rows="2", placeholder="Ej: Nebulización con solución fisiológica")
-            .col-md-6
-              label.form-label.fw-bold Medicamentos Administrados
-              textarea.form-control(name="medicamentos_administrados", rows="2", placeholder="Ej: Amoxicilina 500mg VO administrada 20:00 hs")
-
-          .mb-3
-            label.form-label.fw-bold Observaciones de Enfermería
-            textarea.form-control(name="observaciones", rows="2", placeholder="Respuesta del paciente al tratamiento...")
-
-          button.btn.btn-primary.fw-bold(type="submit")
-            i.bi.bi-check2-circle.me-1
-            | Registrar Cuidado de Enfermería
-
-        h5 Historial de Cuidados Realizados
+        - const listaAdministraciones = internacion.AdministracionesTratamiento || []
         - const listaCuidados = internacion.CuidadosEnfermeria || internacion.CuidadosEnfermerias || []
-        .table-responsive
-          table.table.table-bordered.table-striped.mt-2
-            thead.table-dark
-              tr
-                th Fecha y Hora
-                th Plan de Cuidados
-                th Intervenciones
-                th Medicación Administrada
-                th Observaciones
-            tbody
-              if listaCuidados.length > 0
-                each cuid in listaCuidados
+        - const cantTareas = internacion.Tratamientos ? internacion.Tratamientos.length : 0
+
+        ul.nav.nav-pills.bg-light.p-2.rounded.border.mb-3#cuidadosSubTabs(role="tablist")
+          li.nav-item.me-2(role="presentation")
+            button.nav-link.active.py-1.px-3#subtab-medicacion-btn(data-bs-toggle="pill", data-bs-target="#subtab-medicacion", type="button", role="tab")
+              i.bi.bi-capsule-pill.me-1
+              | Medicación y Tareas Médicas
+              span.badge.bg-white.text-primary.ms-2 #{cantTareas}
+          li.nav-item(role="presentation")
+            button.nav-link.py-1.px-3#subtab-cuidados-btn(data-bs-toggle="pill", data-bs-target="#subtab-cuidados-generales", type="button", role="tab")
+              i.bi.bi-heart-pulse.me-1
+              | Cuidados Generales de Enfermería
+              span.badge.bg-secondary.ms-2 #{listaCuidados.length}
+
+        .tab-content#cuidadosSubTabsContent
+          .tab-pane.fade.show.active#subtab-medicacion(role="tabpanel")
+            .d-flex.justify-content-between.align-items-center.mb-2
+              h6.text-primary.fw-bold.mb-0
+                i.bi.bi-list-check.me-2
+                | Indicaciones Médicas y Tareas Asignadas
+              span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle Registre cada dosis o procedimiento aplicado
+
+            .table-responsive.mb-3
+              table.table.table-sm.table-bordered.table-hover.align-middle.mb-0.tabla-paginada(data-page-size="5")
+                thead.table-dark
                   tr
-                    td #{cuid.fecha ? new Date(cuid.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\ba\.?\s*m\.?/i, 'AM').replace(/\bp\.?\s*m\.?/i, 'PM') : '-'}
-                    td #{cuid.plan_cuidados}
-                    td #{cuid.intervenciones || '-'}
-                    td.fw-bold #{cuid.medicamentos_administrados || '-'}
-                    td #{cuid.observaciones || '-'}
-              else
-                tr
-                  td.text-center.text-muted(colspan="5") Aún no se han registrado cuidados de enfermería.
+                    th Fecha Indicación
+                    th Médico
+                    th Medicación / Terapia / Analgesia
+                    th Estado de Ejecución
+                    if internacion.estado === 'Activa'
+                      th.text-end Tarea
+                tbody
+                  if internacion.Tratamientos && internacion.Tratamientos.length > 0
+                    each trat in internacion.Tratamientos
+                      - var listaAdmins = (trat.Administraciones || []).slice().sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora))
+                      - var aplicadas = listaAdmins.filter(a => a.estado === 'Administrado')
+                      - var ultimaAplicacion = aplicadas.length > 0 ? aplicadas[0] : null
+                      - var resumenTarea = trat.medicamentos_dosis || trat.terapias_procedimientos || trat.control_dolor || 'Indicación médica'
+                      tr
+                        td.text-nowrap #{new Date(trat.fecha_indicacion).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                        td.text-nowrap #{trat.Medico ? 'Dr/a. ' + trat.Medico.nombre + ' ' + trat.Medico.apellido : 'Médico de Guardia'}
+                        td
+                          if trat.medicamentos_dosis
+                            div.fw-bold.text-dark
+                              i.bi.bi-capsule-pill.text-danger.me-1
+                              | #{trat.medicamentos_dosis}
+                          if trat.terapias_procedimientos
+                            div.small
+                              strong Terapia: 
+                              | #{trat.terapias_procedimientos}
+                          if trat.control_dolor
+                            div.small
+                              strong Analgesia: 
+                              | #{trat.control_dolor}
+                          if trat.observaciones_evolucion
+                            div.small.text-muted
+                              em Nota médica: #{trat.observaciones_evolucion}
+                        td.text-nowrap
+                          if aplicadas.length > 0
+                            span.badge.bg-success
+                              i.bi.bi-check2-all.me-1
+                              | Administrado (#{aplicadas.length} #{aplicadas.length === 1 ? 'vez' : 'veces'})
+                            div.small.text-muted Última: #{new Date(ultimaAplicacion.fecha_hora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                          else
+                            span.badge.bg-warning.text-dark
+                              i.bi.bi-hourglass-split.me-1
+                              | Pendiente de 1ra dosis
+                        if internacion.estado === 'Activa'
+                          td.text-end.text-nowrap
+                            button.btn.btn-sm.btn-success.fw-semibold.btn-abrir-administracion(type="button", data-id-tratamiento=trat.id_tratamiento, data-descripcion=resumenTarea)
+                              i.bi.bi-check-circle-fill.me-1
+                              | Registrar Administración
+                  else
+                    tr.fila-vacia
+                      td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 5 : 4)) El médico aún no ha cargado indicaciones farmacológicas ni tareas para esta internación.
+
+            h6.fw-bold.mb-2.mt-3
+              i.bi.bi-clipboard2-check.me-2.text-success
+              | Hoja de Administración de Medicación y Tareas Cumplidas
+            .table-responsive
+              table.table.table-sm.table-bordered.table-striped.table-hover.align-middle.mb-0.tabla-paginada(data-page-size="5")
+                thead.table-secondary
+                  tr
+                    th Fecha y Hora
+                    th Enfermero/a
+                    th Indicación / Medicación
+                    th Estado
+                    th Observaciones
+                    if internacion.estado === 'Activa'
+                      th.text-end Acciones
+                tbody
+                  if listaAdministraciones.length > 0
+                    each adm in listaAdministraciones
+                      - var fechaAdm = adm.fecha_hora ? new Date(adm.fecha_hora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
+                      - var enfAdm = adm.Enfermero ? 'Enf. ' + adm.Enfermero.nombre + ' ' + adm.Enfermero.apellido : ((mapaEnfermeros && mapaEnfermeros[adm.id_enfermero]) ? 'Enf. ' + mapaEnfermeros[adm.id_enfermero] : 'Enfermería')
+                      - var descTrat = adm.Tratamiento ? (adm.Tratamiento.medicamentos_dosis || adm.Tratamiento.terapias_procedimientos || adm.Tratamiento.control_dolor || 'Indicación médica') : 'Indicación médica'
+                      tr
+                        td.text-nowrap
+                          i.bi.bi-calendar-check.text-muted.me-1
+                          | #{fechaAdm} hs
+                        td.text-nowrap
+                          span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.px-2.py-1
+                            i.bi.bi-person-badge.me-1
+                            | #{enfAdm}
+                        td.fw-semibold #{descTrat}
+                        td.text-nowrap
+                          if adm.estado === 'Administrado'
+                            span.badge.bg-success
+                              i.bi.bi-check-circle-fill.me-1
+                              | Administrado
+                          else if adm.estado === 'Rechazado por paciente'
+                            span.badge.bg-warning.text-dark
+                              i.bi.bi-exclamation-circle-fill.me-1
+                              | Rechazado por paciente
+                          else
+                            span.badge.bg-secondary
+                              i.bi.bi-slash-circle.me-1
+                              | #{adm.estado}
+                        td #{adm.observaciones || '-'}
+                        if internacion.estado === 'Activa'
+                          td.text-end.text-nowrap
+                            button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/administracion-tratamiento/${adm.id_administracion}`, data-tipo="el registro de administración", data-tab="#cuidados", data-subtab="#subtab-medicacion", title="Eliminar registro de administración cargado por error")
+                              i.bi.bi-trash3-fill.me-1
+                              | Eliminar
+                  else
+                    tr.fila-vacia
+                      td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 6 : 5)) Aún no se registraron administraciones de las indicaciones médicas.
+
+          .tab-pane.fade#subtab-cuidados-generales(role="tabpanel")
+            if internacion.estado === 'Activa'
+              h6.fw-bold.mb-2 Registrar Otro Cuidado General de Enfermería
+              form#formCuidados.p-3.bg-light.border.rounded.mb-3
+                input(type="hidden", name="id_internacion", value=internacion.id_internacion)
+                input(type="hidden", name="id_paciente", value=internacion.id_paciente)
+                input(type="hidden", name="id_enfermero", value="1")
+
+                .row.g-2.mb-2
+                  .col-md-6
+                    label.form-label.small.fw-bold.mb-1 Plan de Cuidados / Acciones Realizadas
+                    input.form-control.form-control-sm(type="text", name="plan_cuidados", placeholder="Ej: Control de vía periférica, curación de herida, higiene...", required)
+                  .col-md-6
+                    label.form-label.small.fw-bold.mb-1 Intervenciones Clínicas
+                    input.form-control.form-control-sm(type="text", name="intervenciones", placeholder="Ej: Aspiración de secreciones, control de drenaje...")
+
+                .row.g-2.align-items-end
+                  .col-md-4
+                    label.form-label.small.fw-bold.mb-1 Medicación Extra / Insumos Utilizados
+                    input.form-control.form-control-sm(type="text", name="medicamentos_administrados", placeholder="Ej: Solución fisiológica, gasas estériles...")
+                  .col-md-5
+                    label.form-label.small.fw-bold.mb-1 Observaciones de Enfermería
+                    input.form-control.form-control-sm(type="text", name="observaciones", placeholder="Respuesta y evolución del paciente...")
+                  .col-md-3
+                    button.btn.btn-primary.btn-sm.w-100.fw-bold(type="submit")
+                      i.bi.bi-plus-circle.me-1
+                      | Registrar Cuidado General
+
+            h6.fw-bold.mb-2
+              i.bi.bi-clock-history.me-2.text-primary
+              | Historial de Cuidados Generales Realizados
+            .table-responsive
+              table.table.table-sm.table-bordered.table-striped.table-hover.align-middle.mb-0.tabla-paginada(data-page-size="5")
+                thead.table-dark
+                  tr
+                    th Fecha y Hora
+                    th Enfermero/a
+                    th Plan de Cuidados
+                    th Intervenciones
+                    th Medicación / Insumos
+                    th Observaciones
+                    if internacion.estado === 'Activa'
+                      th.text-end Acciones
+                tbody
+                  if listaCuidados.length > 0
+                    each cuid in listaCuidados
+                      - var idCuidado = cuid.id_cuidado || cuid.id_cuidados || cuid.id_cuidados_enfermeria || cuid.id || (cuid.dataValues ? Object.values(cuid.dataValues)[0] : Object.values(cuid)[0])
+                      - var fechaCuid = cuid.fecha ? new Date(cuid.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
+                      - var enfCuid = cuid.Enfermero ? 'Enf. ' + cuid.Enfermero.nombre + ' ' + cuid.Enfermero.apellido : ((mapaEnfermeros && mapaEnfermeros[cuid.id_enfermero]) ? 'Enf. ' + mapaEnfermeros[cuid.id_enfermero] : 'Enfermería')
+                      tr
+                        td.text-nowrap
+                          i.bi.bi-calendar-event.text-muted.me-1
+                          | #{fechaCuid} hs
+                        td.text-nowrap
+                          span.badge.bg-primary.bg-opacity-10.text-primary.border.border-primary-subtle.px-2.py-1
+                            i.bi.bi-person-badge.me-1
+                            | #{enfCuid}
+                        td #{cuid.plan_cuidados}
+                        td #{cuid.intervenciones || '-'}
+                        td.fw-bold #{cuid.medicamentos_administrados || '-'}
+                        td #{cuid.observaciones || '-'}
+                        if internacion.estado === 'Activa'
+                          td.text-end.text-nowrap
+                            button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/plan-cuidados/${idCuidado}`, data-tipo="el cuidado de enfermería", data-tab="#cuidados", data-subtab="#subtab-cuidados-generales", title="Eliminar cuidado cargado por error")
+                              i.bi.bi-trash3-fill.me-1
+                              | Eliminar
+                  else
+                    tr.fila-vacia
+                      td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 7 : 6)) Aún no se han registrado cuidados generales de enfermería.
+
+  // Modal para Registrar Administración de Medicación / Tarea
+  .modal.fade#modalRegistrarAdministracion(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        form#formRegistrarAdministracion
+          .modal-header.bg-success.text-white
+            h5.modal-title.fw-bold
+              i.bi.bi-check2-square.me-2
+              | Registrar Ejecución de Indicación
+            button.btn-close.btn-close-white(type="button", data-bs-dismiss="modal", aria-label="Close")
+          .modal-body.p-4
+            input(type="hidden", name="id_internacion", value=internacion.id_internacion)
+            input(type="hidden", name="id_tratamiento", id="inputAdminIdTratamiento")
+
+            .alert.alert-light.border.mb-3
+              small.text-muted.d-block Indicación médica seleccionada:
+              strong.text-dark#textoIndicacionSeleccionada -
+
+            .mb-3
+              label.form-label.fw-bold Estado de la Tarea
+              select.form-select(name="estado", required)
+                option(value="Administrado" selected) ✓ Administrado / Realizado
+                option(value="Rechazado por paciente") ! Rechazado por el paciente
+                option(value="Suspendido / No aplicado") ✕ Suspendido / No aplicado
+
+            .mb-0
+              label.form-label.fw-bold Observaciones de Enfermería (Opcional)
+              textarea.form-control(name="observaciones", rows="2", placeholder="Ej: Dosis administrada vía oral sin inconvenientes, paciente tolera bien...")
+
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cancelar
+            button.btn.btn-success.fw-bold(type="submit")
+              i.bi.bi-check-circle-fill.me-1
+              | Confirmar Registro
+
+  // Modal de Confirmación para Eliminar Registro de Enfermería
+  .modal.fade#modalConfirmarEliminarEnf(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        .modal-header.bg-danger.text-white
+          h5.modal-title.fw-bold
+            i.bi.bi-exclamation-triangle-fill.me-2
+            | Confirmar Eliminación
+          button.btn-close.btn-close-white(type="button", data-bs-dismiss="modal", aria-label="Close")
+        .modal-body.p-4
+          p.mb-1 ¿Está seguro de que desea eliminar 
+            strong#textoTipoEliminarEnf este registro
+            | ?
+          p.text-muted.small.mb-0 Esta acción quitará el registro cargado por error para que pueda volver a cargarlo correctamente.
+        .modal-footer.bg-light
+          button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cancelar
+          button.btn.btn-danger.fw-semibold#btnConfirmarEliminarEnf(type="button")
+            i.bi.bi-trash3-fill.me-1
+            | Sí, Eliminar
 
 block scripts
   script.
@@ -297,8 +574,68 @@ block scripts
       bsToast.show();
     }
 
+    function inicializarPaginacionTablas() {
+      $('table.tabla-paginada').each(function() {
+        const $table = $(this);
+        const $tbody = $table.find('tbody');
+        const $rows = $tbody.find('tr').not('.fila-vacia');
+        const pageSize = parseInt($table.attr('data-page-size'), 10) || 5;
+        const totalRows = $rows.length;
+
+        if (totalRows === 0) return;
+
+        const totalPages = Math.ceil(totalRows / pageSize);
+        let currentPage = 1;
+
+        const $wrapper = $table.closest('.table-responsive');
+        $wrapper.next('.paginador-tabla-container').remove();
+
+        const $navContainer = $('<div class="paginador-tabla-container d-flex flex-wrap justify-content-between align-items-center mt-2 pt-1 gap-2"></div>');
+        const $infoText = $('<small class="text-muted"></small>');
+        const $pagination = $('<ul class="pagination pagination-sm mb-0"></ul>');
+
+        $navContainer.append($infoText).append($pagination);
+        $wrapper.after($navContainer);
+
+        function renderPage(page) {
+          currentPage = Math.max(1, Math.min(page, totalPages));
+          const start = (currentPage - 1) * pageSize;
+          const end = Math.min(start + pageSize, totalRows);
+
+          $rows.hide().slice(start, end).show();
+          $infoText.text(`Mostrando ${start + 1}–${end} de ${totalRows} registro(s)`);
+
+          $pagination.empty();
+          if (totalPages <= 1) return;
+
+          const $prev = $(`<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button class="page-link" type="button">&laquo;</button></li>`);
+          $prev.on('click', function() {
+            if (currentPage > 1) renderPage(currentPage - 1);
+          });
+          $pagination.append($prev);
+
+          for (let i = 1; i <= totalPages; i++) {
+            const $li = $(`<li class="page-item ${i === currentPage ? 'active' : ''}"><button class="page-link" type="button">${i}</button></li>`);
+            $li.on('click', function() {
+              renderPage(i);
+            });
+            $pagination.append($li);
+          }
+
+          const $next = $(`<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button class="page-link" type="button">&raquo;</button></li>`);
+          $next.on('click', function() {
+            if (currentPage < totalPages) renderPage(currentPage + 1);
+          });
+          $pagination.append($next);
+        }
+
+        renderPage(1);
+      });
+    }
+
     $(document).ready(function() {
-      // Restaurar pestaña activa tras recargar
+      inicializarPaginacionTablas();
+
       const tabGuardada = sessionStorage.getItem('tabEvaluacionEnfermeria');
       if (tabGuardada) {
         const triggerEl = document.querySelector(`#evaluacionTabs button[data-bs-target="${tabGuardada}"]`);
@@ -306,6 +643,15 @@ block scripts
           new bootstrap.Tab(triggerEl).show();
         }
         sessionStorage.removeItem('tabEvaluacionEnfermeria');
+      }
+
+      const subtabGuardada = sessionStorage.getItem('subtabCuidadosEnfermeria');
+      if (subtabGuardada) {
+        const subTriggerEl = document.querySelector(`#cuidadosSubTabs button[data-bs-target="${subtabGuardada}"]`);
+        if (subTriggerEl) {
+          new bootstrap.Tab(subTriggerEl).show();
+        }
+        sessionStorage.removeItem('subtabCuidadosEnfermeria');
       }
 
       // Signos Vitales
@@ -318,9 +664,8 @@ block scripts
           data: form.serialize(),
           success: function(res) {
             dispararToast(res.mensaje || 'Signos vitales registrados correctamente.');
-            form.find('button[type="submit"]').remove();
-            form.find('input').attr('readonly', true);
-            $('#signos h5').removeClass().addClass('text-success').text('Signos Vitales Registrados');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#signos');
+            setTimeout(() => { window.location.reload(); }, 900);
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar los signos vitales.';
@@ -329,7 +674,7 @@ block scripts
         });
       });
 
-      // Historial Médico
+      // Historial Médico / Valoración
       $('#formHistorial').on('submit', function(e) {
         e.preventDefault();
         const form = $(this);
@@ -338,13 +683,12 @@ block scripts
           method: 'POST',
           data: form.serialize(),
           success: function(res) {
-            dispararToast(res.mensaje || 'Historial médico inicial registrado correctamente.');
-            form.find('button[type="submit"]').remove();
-            form.find('input, textarea').attr('readonly', true);
-            $('#historial h5').removeClass().addClass('text-success').text('Historial Clínico de Ingreso Registrado');
+            dispararToast(res.mensaje || 'Valoración registrada correctamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#historial');
+            setTimeout(() => { window.location.reload(); }, 900);
           },
           error: function(xhr) {
-            const err = xhr.responseJSON?.error || 'Error al guardar el historial médico.';
+            const err = xhr.responseJSON?.error || 'Error al guardar la valoración.';
             mostrarErrorAlerta(err);
           }
         });
@@ -361,7 +705,7 @@ block scripts
           success: function(res) {
             dispararToast(res.mensaje || 'Alergia registrada correctamente.');
             sessionStorage.setItem('tabEvaluacionEnfermeria', '#alergias');
-            setTimeout(() => { window.location.reload(); }, 1000);
+            setTimeout(() => { window.location.reload(); }, 900);
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al registrar la alergia.';
@@ -370,7 +714,42 @@ block scripts
         });
       });
 
-      // Plan de Cuidados
+      // Modal de Administración de Tratamiento / Tarea
+      const modalAdminEl = document.getElementById('modalRegistrarAdministracion');
+      const modalAdmin = new bootstrap.Modal(modalAdminEl);
+
+      $(document).on('click', '.btn-abrir-administracion', function() {
+        const idTrat = $(this).attr('data-id-tratamiento');
+        const desc = $(this).attr('data-descripcion');
+        $('#textoIndicacionSeleccionada').text(desc);
+        $('#formRegistrarAdministracion')[0].reset();
+        $('#inputAdminIdTratamiento').val(idTrat);
+        modalAdmin.show();
+      });
+
+      $('#formRegistrarAdministracion').on('submit', function(e) {
+        e.preventDefault();
+        const form = $(this);
+        $.ajax({
+          url: '/enfermeria/administracion-tratamiento',
+          method: 'POST',
+          data: form.serialize(),
+          success: function(res) {
+            modalAdmin.hide();
+            dispararToast(res.mensaje || 'Administración registrada correctamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#cuidados');
+            sessionStorage.setItem('subtabCuidadosEnfermeria', '#subtab-medicacion');
+            setTimeout(() => { window.location.reload(); }, 900);
+          },
+          error: function(xhr) {
+            modalAdmin.hide();
+            const err = xhr.responseJSON?.error || 'Error al registrar la administración.';
+            mostrarErrorAlerta(err);
+          }
+        });
+      });
+
+      // Plan de Cuidados Generales
       $('#formCuidados').on('submit', function(e) {
         e.preventDefault();
         const form = $(this);
@@ -381,10 +760,53 @@ block scripts
           success: function(res) {
             dispararToast(res.mensaje || 'Plan de cuidados registrado exitosamente.');
             sessionStorage.setItem('tabEvaluacionEnfermeria', '#cuidados');
-            setTimeout(() => { window.location.reload(); }, 1000);
+            sessionStorage.setItem('subtabCuidadosEnfermeria', '#subtab-cuidados-generales');
+            setTimeout(() => { window.location.reload(); }, 900);
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar el plan de cuidados.';
+            mostrarErrorAlerta(err);
+          }
+        });
+      });
+
+      // Modal de confirmación para eliminar registros de enfermería
+      let urlEliminarEnf = null;
+      let tabDestinoEnf = null;
+      let subtabDestinoEnf = null;
+      const modalEliminarEnfEl = document.getElementById('modalConfirmarEliminarEnf');
+      const modalEliminarEnf = new bootstrap.Modal(modalEliminarEnfEl);
+
+      $(document).on('click', '.btn-eliminar-enf', function() {
+        urlEliminarEnf = $(this).attr('data-url');
+        tabDestinoEnf = $(this).attr('data-tab') || '#signos';
+        subtabDestinoEnf = $(this).attr('data-subtab') || null;
+        const tipoTexto = $(this).attr('data-tipo') || 'este registro';
+        $('#textoTipoEliminarEnf').text(tipoTexto);
+        modalEliminarEnf.show();
+      });
+
+      $('#btnConfirmarEliminarEnf').on('click', function() {
+        if (!urlEliminarEnf) return;
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+
+        $.ajax({
+          url: urlEliminarEnf,
+          method: 'DELETE',
+          success: function(res) {
+            modalEliminarEnf.hide();
+            dispararToast(res.mensaje || 'Registro eliminado correctamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', tabDestinoEnf);
+            if (subtabDestinoEnf) {
+              sessionStorage.setItem('subtabCuidadosEnfermeria', subtabDestinoEnf);
+            }
+            setTimeout(() => { window.location.reload(); }, 900);
+          },
+          error: function(xhr) {
+            modalEliminarEnf.hide();
+            $btn.prop('disabled', false);
+            const err = xhr.responseJSON?.error || 'No se pudo eliminar el registro.';
             mostrarErrorAlerta(err);
           }
         });

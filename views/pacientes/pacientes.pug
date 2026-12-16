@@ -24,12 +24,12 @@ block content
         h2.fw-bold.text-dark.mb-1
           i.bi.bi-people-fill.text-primary.me-2
           | Pacientes Activos
-        p.text-muted.mb-0 Padrón maestro de pacientes registrados y pase directo a internación
+        p.text-muted.mb-0 Padrón maestro de pacientes registrados, historial clínico y pase directo a internación
       button.btn.btn-primary.btn-lg.shadow-sm.fw-semibold(data-bs-toggle="modal", data-bs-target="#nuevoPacienteModal")
         i.bi.bi-person-plus-fill.me-2
         | Nuevo Paciente
 
-    // Contadores 
+    // Contadores
     .row.text-center.g-3.mb-4
       .col-md-4
         .card.border-0.shadow-sm.h-100
@@ -106,13 +106,51 @@ block content
                     else
                       span.badge.rounded-pill.bg-secondary.px-3.py-2 Inactivo
                   td.text-end.text-nowrap
+                    button.btn.btn-sm.btn-outline-secondary.me-1.btn-historial(
+                      type="button"
+                      data-bs-toggle="modal"
+                      data-bs-target="#modalHistorialPaciente"
+                      data-nombre=`${paciente.nombre} ${paciente.apellido}`
+                      data-dni=paciente.dni
+                      data-historial=JSON.stringify(paciente.internacionesPasadas || [])
+                      title="Ver historial médico de internaciones pasadas"
+                    )
+                      i.bi.bi-clock-history.me-1
+                      | Historial
+                      if paciente.internacionesPasadas && paciente.internacionesPasadas.length > 0
+                        span.badge.bg-secondary.ms-1= paciente.internacionesPasadas.length
+
                     a.btn.btn-sm.btn-outline-primary.me-1(href=`/pacientes/${paciente.id_paciente}/editar`, title="Editar ficha del paciente")
                       i.bi.bi-pencil-square.me-1
                       | Editar
+
                     if paciente.estado === 'Activo'
                       a.btn.btn-sm.btn-success.shadow-sm(href=`/internacion/nueva?dni=${paciente.dni}`, title="Asignar cama e internar paciente")
                         i.bi.bi-hospital.me-1
                         | Internar
+
+    // Modal Historial Médico de Internaciones Pasadas
+    .modal.fade#modalHistorialPaciente(tabindex='-1', aria-labelledby='modalHistorialPacienteLabel', aria-hidden='true')
+      .modal-dialog.modal-lg.modal-dialog-centered
+        .modal-content.border-0.shadow-lg
+          .modal-header.bg-dark.text-white
+            h5.modal-title.fw-bold#modalHistorialPacienteLabel
+              i.bi.bi-file-earmark-medical-fill.me-2
+              | Historial Médico de Internaciones
+            button.btn-close.btn-close-white(type='button', data-bs-dismiss='modal', aria-label='Close')
+          .modal-body.p-4
+            .d-flex.flex-wrap.justify-content-between.align-items-center.bg-light.border.rounded.p-3.mb-3
+              div
+                .small.text-muted.text-uppercase.fw-bold Paciente
+                .fs-5.fw-bold.text-dark#historialNombrePaciente -
+              div.text-md-end
+                .small.text-muted.text-uppercase.fw-bold Documento
+                span.badge.bg-white.text-dark.border.font-monospace.fs-6#historialDniPaciente -
+
+            #contenedorHistorialPaciente
+
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type='button', data-bs-dismiss='modal') Cerrar
 
     // Modal nuevo paciente
     .modal.fade#nuevoPacienteModal(tabindex='-1', aria-labelledby='nuevoPacienteLabel', aria-hidden='true')
@@ -122,13 +160,13 @@ block content
             h5.modal-title.fw-bold#nuevoPacienteLabel
               i.bi.bi-person-plus-fill.me-2
               | Registrar Nuevo Paciente
-            button.btn-close.btn-close-white(type='button', data-bs-dismiss='modal', aria-label='Close")')
+            button.btn-close.btn-close-white(type='button', data-bs-dismiss='modal', aria-label='Close')
           form(action='/pacientes', method='POST', id='formPaciente', novalidate)
             .modal-body.p-4
               .row.g-3
                 .col-md-6
                   label.form-label.fw-semibold Nombre
-                  input.form-control(type='text', name='nombre', required, pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$', placeholder='Ej: Juan Carlos')
+                  input.form-control(type='text', name='nombre', id='nombrePacienteInput', required, pattern='^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$', placeholder='Ej: Juan Carlos')
                   div.text-danger.small.d-none Nombre inválido. Solo letras.
                 .col-md-6
                   label.form-label.fw-semibold Apellido
@@ -205,6 +243,23 @@ block content
 
 block scripts
   script.
+    function formatearFechaHistorial(fechaStr) {
+      if (!fechaStr) return '-';
+      const fecha = new Date(fechaStr);
+      if (isNaN(fecha.getTime())) return fechaStr;
+
+      return fecha.toLocaleString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
+      .replace(/\ba\.?\s*m\.?/i, 'AM')
+      .replace(/\bp\.?\s*m\.?/i, 'PM');
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
       $('#tablaPacientes').DataTable({
         language: {
@@ -216,6 +271,70 @@ block scripts
         ]
       });
 
+      // Cargar datos en el modal de Historial Médico al hacer clic en "Historial"
+      const modalHistorial = document.getElementById('modalHistorialPaciente');
+      if (modalHistorial) {
+        modalHistorial.addEventListener('show.bs.modal', function (event) {
+          const boton = event.relatedTarget;
+          const nombre = boton.getAttribute('data-nombre');
+          const dni = boton.getAttribute('data-dni');
+          let historial = [];
+
+          try {
+            historial = JSON.parse(boton.getAttribute('data-historial') || '[]');
+          } catch (e) {
+            historial = [];
+          }
+
+          document.getElementById('historialNombrePaciente').textContent = nombre;
+          document.getElementById('historialDniPaciente').textContent = `DNI: ${dni}`;
+
+          const contenedor = document.getElementById('contenedorHistorialPaciente');
+
+          if (!historial.length) {
+            contenedor.innerHTML = `
+              <div class="alert alert-info bg-info bg-opacity-10 border border-info-subtle text-center py-4 mb-0">
+                <i class="bi bi-folder2-open fs-3 text-primary d-block mb-2"></i>
+                <strong class="d-block text-dark">Sin internaciones pasadas registradas</strong>
+                <span class="text-muted small">Este paciente aún no posee episodios de internación finalizados en el hospital.</span>
+              </div>
+            `;
+            return;
+          }
+
+          const filas = historial.map((item) => `
+            <tr>
+              <td class="text-nowrap">${formatearFechaHistorial(item.fecha_ingreso)}</td>
+              <td class="text-nowrap">${formatearFechaHistorial(item.fecha_salida)}</td>
+              <td>${item.motivo}</td>
+              <td><span class="badge bg-light text-dark border">${item.ubicacion}</span></td>
+              <td class="text-end text-nowrap">
+                <a href="/medico/historial/${item.id_internacion}" class="btn btn-sm btn-primary fw-semibold">
+                  <i class="bi bi-file-earmark-medical me-1"></i>Ver Reporte
+                </a>
+              </td>
+            </tr>
+          `).join('');
+
+          contenedor.innerHTML = `
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-secondary">
+                  <tr>
+                    <th>Ingreso</th>
+                    <th>Alta Médica</th>
+                    <th>Motivo</th>
+                    <th>Ubicación</th>
+                    <th class="text-end">Historia Clínica</th>
+                  </tr>
+                </thead>
+                <tbody>${filas}</tbody>
+              </table>
+            </div>
+          `;
+        });
+      }
+
       const form = document.getElementById('formPaciente');
       const maxDate = new Date().toISOString().split('T')[0];
       const inputFecha = form.querySelector('input[name="fecha_nacimiento"]');
@@ -225,7 +344,7 @@ block scripts
         const inputs = form.querySelectorAll('input, select');
         let valid = true;
 
-        inputs.forEach(input => {
+        inputs.forEach((input) => {
           const errorDiv = input.nextElementSibling;
           if (errorDiv && errorDiv.classList.contains('text-danger')) {
             if (!input.checkValidity()) {
@@ -244,18 +363,28 @@ block scripts
 
       const params = new URLSearchParams(window.location.search);
       const abrir = params.get('nuevo') === '1' || params.get('error') === 'dni';
+      const dniParam = params.get('dni');
+
       if (abrir) {
         const modalElement = document.getElementById('nuevoPacienteModal');
+        const dniInput = document.getElementById('dni');
+        if (dniParam && dniInput) {
+          dniInput.value = dniParam;
+        }
         if (modalElement) {
           const modal = new bootstrap.Modal(modalElement);
           modal.show();
+          modalElement.addEventListener('shown.bs.modal', () => {
+            const nombreInput = document.getElementById('nombrePacienteInput');
+            if (nombreInput) nombreInput.focus();
+          }, { once: true });
         }
       }
 
       if (params.get('success') === '1' || params.get('success_edit') === '1') {
         const toastElement = document.getElementById('toastSuccess');
         const toastMensajeTexto = document.getElementById('toastMensajeTexto');
-        
+
         if (params.get('success_edit') === '1') {
           toastMensajeTexto.textContent = 'Los datos del paciente fueron actualizados con éxito.';
         } else {
@@ -278,8 +407,8 @@ block scripts
     function actualizarContadores() {
       const pacientes = !{JSON.stringify(pacientes)};
       const total = pacientes.length;
-      const femenino = pacientes.filter(p => p.genero === 'Femenino').length;
-      const masculino = pacientes.filter(p => p.genero === 'Masculino').length;
+      const femenino = pacientes.filter((p) => p.genero === 'Femenino').length;
+      const masculino = pacientes.filter((p) => p.genero === 'Masculino').length;
 
       document.getElementById('totalPacientes').textContent = total;
       document.getElementById('totalFemenino').textContent = femenino;

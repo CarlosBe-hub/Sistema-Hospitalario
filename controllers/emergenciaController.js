@@ -36,8 +36,39 @@ exports.vistaFormularioEmergencia = async (req, res) => {
 
 exports.crearInternacionDeEmergencia = async (req, res) => {
   const t = await sequelize.transaction();
+  const { diagnostico, id_habitacion, id_motivo, genero } = req.body;
+
   try {
-    const { diagnostico, id_habitacion, id_motivo } = req.body;
+    if (!genero || !['Masculino', 'Femenino', 'Otro'].includes(genero)) {
+      throw new Error('Debe seleccionar un género válido para el paciente.');
+    }
+
+    // Verificar conflicto de género con pacientes actualmente internados en esa habitación
+    const internadosEnHabitacion = await Internacion.findAll({
+      where: {
+        id_habitacion,
+        estado: 'Activa'
+      },
+      include: [
+        {
+          model: Paciente,
+          as: 'Paciente',
+          attributes: ['genero']
+        }
+      ],
+      transaction: t
+    });
+
+    const conflictoGenero =
+      internadosEnHabitacion.length > 0 &&
+      internadosEnHabitacion.some((i) => i.Paciente && i.Paciente.genero !== genero);
+
+    if (conflictoGenero) {
+      const generoHabitacion = internadosEnHabitacion[0].Paciente.genero;
+      throw new Error(
+        `Conflicto de género: La habitación seleccionada ya está ocupada por pacientes de género ${generoHabitacion}.`
+      );
+    }
 
     // Buscar la primera cama libre o higienizada en la habitación elegida
     const camaDisponible = await Cama.findOne({
@@ -53,11 +84,11 @@ exports.crearInternacionDeEmergencia = async (req, res) => {
       throw new Error('No hay camas disponibles en la habitación seleccionada.');
     }
 
-    // Crear el paciente temporal NN (oculto del listado general de pacientes)
+    // Crear el paciente temporal NN con su género correspondiente
     const paciente = await Paciente.create({
       nombre: 'NN',
       apellido: 'NN',
-      genero: 'Otro',
+      genero,
       dni: `NN-${Date.now()}`,
       estado: 'Activo',
       es_nn: true
@@ -99,12 +130,13 @@ exports.crearInternacionDeEmergencia = async (req, res) => {
       order: [['descripcion', 'ASC']]
     });
 
-    res.status(500).render('pacientes/emergencia', {
+    res.status(400).render('pacientes/emergencia', {
       error: error.message || 'Error al internar paciente NN',
       habitaciones,
       motivos,
       id_motivo,
       id_habitacion,
+      genero,
       diagnostico
     });
   }

@@ -1,29 +1,73 @@
 const Paciente = require('../models/PacienteModel');
 const calcularEdad = require('../utils/calcularEdad');
 const ObraSocial = require('../models/ObraSocialModel');
+const { Internacion, AltaMedica, MotivoInternacion, Cama, Habitacion, Ala } = require('../models');
 const { Op } = require('sequelize');
 
-// Mostrar vista principal de pacientes activos 
+// Mostrar vista principal de pacientes activos
 const verActivos = async (req, res) => {
   try {
-    const pacientes = await Paciente.findAll({
-      where: {
-        estado: 'Activo',
-        es_nn: false,
-        dni: { [Op.notLike]: 'NN-%' }
-      },
-      include: [{ model: ObraSocial, as: 'obraSocial' }]
+    const [pacientes, obrasSociales, internacionesFinalizadas] = await Promise.all([
+      Paciente.findAll({
+        where: {
+          estado: 'Activo',
+          es_nn: false,
+          dni: { [Op.notLike]: 'NN-%' }
+        },
+        include: [{ model: ObraSocial, as: 'obraSocial' }],
+        order: [['id_paciente', 'DESC']]
+      }),
+      ObraSocial.findAll(),
+      Internacion.findAll({
+        where: { estado: 'Finalizada' },
+        include: [
+          { model: AltaMedica },
+          { model: MotivoInternacion, as: 'MotivoInternacion' },
+          {
+            model: Cama,
+            as: 'Cama',
+            include: [
+              {
+                model: Habitacion,
+                as: 'Habitacion',
+                include: [{ model: Ala, as: 'Ala' }]
+              }
+            ]
+          }
+        ],
+        order: [['fecha_salida', 'DESC']]
+      })
+    ]);
+
+    // Agrupar internaciones pasadas por id_paciente
+    const historialPorPaciente = {};
+    internacionesFinalizadas.forEach((int) => {
+      if (!historialPorPaciente[int.id_paciente]) {
+        historialPorPaciente[int.id_paciente] = [];
+      }
+
+      const ala = int.Cama?.Habitacion?.Ala?.nombre || '';
+      const hab = int.Cama?.Habitacion?.numero ? `Hab. ${int.Cama.Habitacion.numero}` : '';
+      const cama = int.Cama?.numero ? `Cama ${int.Cama.numero}` : '';
+      const ubicacion = [ala, hab, cama].filter(Boolean).join(' - ') || 'N/D';
+
+      historialPorPaciente[int.id_paciente].push({
+        id_internacion: int.id_internacion,
+        fecha_ingreso: int.fecha_ingreso,
+        fecha_salida: int.fecha_salida || int.AltaMedica?.fecha_salida || null,
+        motivo: int.MotivoInternacion ? int.MotivoInternacion.descripcion : 'Sin especificar',
+        ubicacion
+      });
     });
 
-    const obrasSociales = await ObraSocial.findAll();
-
-    const pacientesProcesados = pacientes.map(p => {
+    const pacientesProcesados = pacientes.map((p) => {
       const edad = calcularEdad(p.fecha_nacimiento);
       return {
         ...p.dataValues,
         edad,
         nombreObraSocial: p.obraSocial ? p.obraSocial.nombre : '',
-        fechaISO: p.fecha_nacimiento ? p.fecha_nacimiento.toISOString() : null
+        fechaISO: p.fecha_nacimiento ? p.fecha_nacimiento.toISOString() : null,
+        internacionesPasadas: historialPorPaciente[p.id_paciente] || []
       };
     });
 
@@ -81,7 +125,7 @@ const crearPaciente = async (req, res) => {
     }
 
     const idObraSocial =
-      id_obra_social === "null" || id_obra_social === ""
+      id_obra_social === 'null' || id_obra_social === ''
         ? null
         : parseInt(id_obra_social);
 
@@ -101,7 +145,7 @@ const crearPaciente = async (req, res) => {
       es_nn: false
     });
 
-    res.redirect('/pacientes?nuevo=1&success=1');
+    res.redirect('/pacientes?success=1');
   } catch (error) {
     console.error('Error al crear paciente:', error);
     res.status(500).send('Error al crear paciente');
@@ -168,8 +212,6 @@ const actualizarPaciente = async (req, res) => {
     }
 
     if (estado === 'Inactivo') {
-      const { Internacion, Admision } = require('../models');
-
       const internado = await Internacion.findOne({
         where: { id_paciente: id, estado: 'Activa' }
       });
@@ -177,6 +219,7 @@ const actualizarPaciente = async (req, res) => {
         return res.redirect('/pacientes?error=paciente_internado');
       }
 
+      const { Admision } = require('../models');
       const admitido = await Admision.findOne({
         where: { id_paciente: id, estado: 'activo' }
       });
@@ -186,7 +229,7 @@ const actualizarPaciente = async (req, res) => {
     }
 
     const idObraSocial =
-      id_obra_social === "null" || id_obra_social === ""
+      id_obra_social === 'null' || id_obra_social === ''
         ? null
         : parseInt(id_obra_social);
 
@@ -221,8 +264,6 @@ const toggleEstado = async (req, res) => {
     if (!paciente) return res.status(404).json({ error: 'Paciente no encontrado' });
 
     if (paciente.estado === 'Activo') {
-      const { Internacion, Admision } = require('../models');
-
       const internado = await Internacion.findOne({
         where: { id_paciente: paciente.id_paciente, estado: 'Activa' }
       });
@@ -232,6 +273,7 @@ const toggleEstado = async (req, res) => {
         });
       }
 
+      const { Admision } = require('../models');
       const admitido = await Admision.findOne({
         where: { id_paciente: paciente.id_paciente, estado: 'activo' }
       });
@@ -268,7 +310,7 @@ const validarDNI = async (req, res) => {
   }
 };
 
-// Buscar datos completos de un paciente por DNI 
+// Buscar datos completos de un paciente por DNI
 const buscarPorDNI = async (req, res) => {
   try {
     const { dni } = req.params;
@@ -311,7 +353,6 @@ const buscarPorDNI = async (req, res) => {
 const procesarIdentificacionNN = async (req, res) => {
   const {
     sequelize,
-    Internacion,
     Admision,
     Diagnostico,
     HistorialMedico,
@@ -340,7 +381,6 @@ const procesarIdentificacionNN = async (req, res) => {
       fechaNacimiento = new Date(`${anioNacimiento}-01-01`);
     }
 
-    // Verificar si el dni ya pertenece a un paciente real existente en el sistema
     const pacienteExistente = await Paciente.findOne({
       where: {
         dni: dniLimpio,
@@ -429,7 +469,6 @@ const procesarIdentificacionNN = async (req, res) => {
         estado: 'Activo'
       }, { transaction: t });
 
-      // Elimina el registro temporal NN ya sin referencias activas
       await pacienteNN.destroy({ transaction: t });
     } else {
       await pacienteNN.update({

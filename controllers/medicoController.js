@@ -148,6 +148,32 @@ exports.guardarDiagnostico = async (req, res) => {
   }
 };
 
+// Eliminar Evaluación Médica / Diagnóstico cargado por error
+exports.eliminarDiagnostico = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const diagnostico = await Diagnostico.findByPk(id);
+
+    if (!diagnostico) {
+      return res.status(404).json({ error: 'El diagnóstico no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(diagnostico.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await diagnostico.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Evaluación médica eliminada correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar diagnóstico:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar el diagnóstico.' });
+  }
+};
+
 // Guardar un nuevo Tratamiento 
 exports.guardarTratamiento = async (req, res) => {
   try {
@@ -183,6 +209,32 @@ exports.guardarTratamiento = async (req, res) => {
   } catch (error) {
     console.error('Error al guardar tratamiento:', error);
     res.status(500).json({ error: 'Error al registrar el tratamiento' });
+  }
+};
+
+// Eliminar Tratamiento / Indicación Médica cargada por error
+exports.eliminarTratamiento = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const tratamiento = await Tratamiento.findByPk(id);
+
+    if (!tratamiento) {
+      return res.status(404).json({ error: 'El tratamiento no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(tratamiento.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    await tratamiento.destroy();
+
+    return res.status(200).json({
+      mensaje: 'Tratamiento eliminado correctamente.'
+    });
+  } catch (error) {
+    console.error('Error al eliminar tratamiento:', error);
+    return res.status(500).json({ error: 'Error interno al eliminar el tratamiento.' });
   }
 };
 
@@ -559,7 +611,7 @@ exports.cambiarEstadoMedico = async (req, res) => {
       { where: { id_medico } }
     );
 
-    res.redirect('/medico/GestionMedico');
+    res.redirect('/medico/GestionMedico?success=1');
   } catch (error) {
     console.error('Error al cambiar estado del médico:', error);
     res.status(500).send('Error interno al procesar la baja/restauración del profesional.');

@@ -23,11 +23,13 @@ router.get('/historial', medicoController.vistaHistorial);
 // Ver el detalle completo e histórico de una internación pasada
 router.get('/historial/:id_internacion', medicoController.detalleHistorial);
 
-// Guardar Evaluación Médica y Diagnóstico
+// Guardar y eliminar Evaluación Médica y Diagnóstico
 router.post('/diagnostico', medicoController.guardarDiagnostico);
+router.delete('/diagnostico/:id', medicoController.eliminarDiagnostico);
 
-// Guardar un nuevo Tratamiento o Indicación Médica
+// Guardar y eliminar Tratamiento o Indicación Médica
 router.post('/tratamiento', medicoController.guardarTratamiento);
+router.delete('/tratamiento/:id', medicoController.eliminarTratamiento);
 
 // Dar el Alta Hospitalaria al paciente
 router.post('/alta', medicoController.darAlta);

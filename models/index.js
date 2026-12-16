@@ -3,6 +3,7 @@ const sequelize = require('../config/db');
 
 // Importar modelos
 const Admision = require('./AdmisionModel');
+const AdministracionTratamiento = require('./AdministracionTratamientoModel');
 const Ala = require('./AlaModel');
 const AltaMedica = require('./AltaMedicaModel');
 const Alergia = require('./AlergiaModel');
@@ -92,6 +93,17 @@ HistorialMedico.belongsTo(Internacion, { foreignKey: 'id_internacion' });
 Internacion.hasMany(Tratamiento, { foreignKey: 'id_internacion' });
 Tratamiento.belongsTo(Internacion, { foreignKey: 'id_internacion' });
 
+Internacion.hasMany(AdministracionTratamiento, { foreignKey: 'id_internacion', as: 'AdministracionesTratamiento' });
+AdministracionTratamiento.belongsTo(Internacion, { foreignKey: 'id_internacion' });
+
+// ─────────────────────────────────────────────
+// ADMINISTRACIÓN DE TRATAMIENTOS (TAREAS DE ENFERMERÍA)
+Tratamiento.hasMany(AdministracionTratamiento, { foreignKey: 'id_tratamiento', as: 'Administraciones' });
+AdministracionTratamiento.belongsTo(Tratamiento, { foreignKey: 'id_tratamiento' });
+
+Enfermero.hasMany(AdministracionTratamiento, { foreignKey: 'id_enfermero' });
+AdministracionTratamiento.belongsTo(Enfermero, { foreignKey: 'id_enfermero' });
+
 // ─────────────────────────────────────────────
 // HABITACION Y ALA
 Habitacion.belongsTo(Ala, { foreignKey: 'id_ala', as: 'Ala' });
@@ -145,7 +157,6 @@ Admision.belongsTo(Guardia, { foreignKey: 'id_turno', as: 'guardia' });
 
 // ─────────────────────────────────────────────
 // USUARIO-LOGIN
-
 Rol.hasMany(Usuario, { foreignKey: 'id_rol', as: 'usuarios' });
 Usuario.belongsTo(Rol, { foreignKey: 'id_rol', as: 'rol' });
 
@@ -155,6 +166,7 @@ module.exports = {
   sequelize,
   Sequelize,
   Admision,
+  AdministracionTratamiento,
   Ala,
   AltaMedica,
   Alergia,

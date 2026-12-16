@@ -1,7 +1,23 @@
 extends ../layout
 
 block content
-  .container.mt-4
+  // Notificaciones Toast
+  .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
+    #toastClinicoSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-check-circle-fill.me-2
+          span#toastClinicoSuccessMsg Operación realizada con éxito.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+
+    #toastClinicoError.toast.align-items-center.text-white.bg-danger.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
+      .d-flex
+        .toast-body
+          i.bi.bi-exclamation-octagon-fill.me-2
+          span#toastClinicoErrorMsg Ocurrió un error al procesar la solicitud.
+        button.btn-close.btn-close-white.me-2.m-auto(type="button", data-bs-dismiss="toast", aria-label="Close")
+
+  .container.mt-4.pb-5
     .d-flex.justify-content-between.align-items-center.mb-4
       h2 
         i.bi.bi-heart-pulse-fill.me-2.text-danger
@@ -70,25 +86,38 @@ block content
 
         h5.mt-4 Historial de Diagnósticos realizados en esta Internación
         .table-responsive
-          table.table.table-striped.table-bordered.mt-2
+          table.table.table-striped.table-bordered.align-middle.mt-2
             thead.table-dark
               tr
                 th Fecha
                 th Médico
                 th Diagnóstico / Evolución
                 th Pruebas Solicitadas
+                if internacion.estado === 'Activa'
+                  th.text-end Acciones
             tbody
               if internacion.Diagnosticos && internacion.Diagnosticos.length > 0
                 each diag in internacion.Diagnosticos
+                  - var idDiag = diag.id_diagnostico || diag.id
                   tr
-                    td #{new Date(diag.fecha).toLocaleString('es-AR')}
+                    td.text-nowrap #{new Date(diag.fecha).toLocaleString('es-AR')}
                     td #{diag.Medico ? diag.Medico.nombre + ' ' + diag.Medico.apellido : 'Dr. Regulador (1)'}
                     td #{diag.descripcion}
                     td
                       span.badge.bg-info.text-dark #{diag.pruebas_solicitadas}
+                    if internacion.estado === 'Activa'
+                      td.text-end.text-nowrap
+                        button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
+                          type="button"
+                          data-url=`/medico/diagnostico/${idDiag}`
+                          data-tipo="la evaluación médica / diagnóstico"
+                          title="Eliminar diagnóstico cargado por error"
+                        )
+                          i.bi.bi-trash3-fill.me-1
+                          | Eliminar
               else
                 tr
-                  td.text-center(colspan="4") No se han registrado diagnósticos clínicos aún.
+                  td.text-center(colspan=(internacion.estado === 'Activa' ? 5 : 4)) No se han registrado diagnósticos clínicos aún.
 
       // TRATAMIENTOS E INDICACIONES
       .tab-pane.fade#tratamiento(role="tabpanel")
@@ -115,7 +144,7 @@ block content
 
         h5.mt-4 Historial de Tratamientos Indicados
         .table-responsive
-          table.table.table-striped.table-bordered.mt-2
+          table.table.table-striped.table-bordered.align-middle.mt-2
             thead.table-dark
               tr
                 th Fecha
@@ -123,18 +152,31 @@ block content
                 th Medicación / Dosis
                 th Terapias
                 th Control Dolor
+                if internacion.estado === 'Activa'
+                  th.text-end Acciones
             tbody
               if internacion.Tratamientos && internacion.Tratamientos.length > 0
                 each trat in internacion.Tratamientos
+                  - var idTrat = trat.id_tratamiento || trat.id
                   tr
-                    td #{new Date(trat.fecha_indicacion).toLocaleString('es-AR')}
+                    td.text-nowrap #{new Date(trat.fecha_indicacion).toLocaleString('es-AR')}
                     td #{trat.Medico ? trat.Medico.nombre + ' ' + trat.Medico.apellido : 'Dr. Regulador (1)'}
                     td #{trat.medicamentos_dosis || 'N/C'}
                     td #{trat.terapias_procedimientos || 'Ninguno'}
                     td #{trat.control_dolor || 'N/C'}
+                    if internacion.estado === 'Activa'
+                      td.text-end.text-nowrap
+                        button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
+                          type="button"
+                          data-url=`/medico/tratamiento/${idTrat}`
+                          data-tipo="el tratamiento / indicación médica"
+                          title="Eliminar tratamiento cargado por error"
+                        )
+                          i.bi.bi-trash3-fill.me-1
+                          | Eliminar
               else
                 tr
-                  td.text-center(colspan="5") No se han indicado tratamientos médicos todavía.
+                  td.text-center(colspan=(internacion.estado === 'Activa' ? 6 : 5)) No se han indicado tratamientos médicos todavía.
 
       // HISTORIAL DE SIGNOS VITALES
       .tab-pane.fade#signos(role="tabpanel")
@@ -190,9 +232,53 @@ block content
             | Confirmar y Procesar Alta Hospitalaria
           div#msgAlta.mt-2
 
+  // Modal de Confirmación para Eliminar Registro Clínico
+  .modal.fade#modalConfirmarEliminar(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        .modal-header.bg-danger.text-white
+          h5.modal-title.fw-bold
+            i.bi.bi-exclamation-triangle-fill.me-2
+            | Confirmar Eliminación
+          button.btn-close.btn-close-white(type="button", data-bs-dismiss="modal", aria-label="Close")
+        .modal-body.p-4
+          p.mb-1 ¿Está seguro de que desea eliminar 
+            strong#textoTipoEliminar este registro
+            | ?
+          p.text-muted.small.mb-0 Esta acción quitará el registro cargado por error de la historia clínica actual para que pueda volver a cargarlo correctamente.
+        .modal-footer.bg-light
+          button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cancelar
+          button.btn.btn-danger.fw-semibold#btnConfirmarEliminar(type="button")
+            i.bi.bi-trash3-fill.me-1
+            | Sí, Eliminar
+
 block scripts
   script.
     $(document).ready(function() {
+      // Restaurar pestaña activa tras recargar la página
+      const tabGuardada = sessionStorage.getItem('medicoTabActiva');
+      if (tabGuardada) {
+        const triggerEl = document.querySelector(`#medicoTabs button[data-bs-target="${tabGuardada}"]`);
+        if (triggerEl) {
+          bootstrap.Tab.getOrCreateInstance(triggerEl).show();
+        }
+        sessionStorage.removeItem('medicoTabActiva');
+      }
+
+      $('#medicoTabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+        sessionStorage.setItem('medicoTabActiva', $(e.target).attr('data-bs-target'));
+      });
+
+      function mostrarToastClinico(mensaje, esError = false) {
+        if (esError) {
+          $('#toastClinicoErrorMsg').text(mensaje);
+          new bootstrap.Toast(document.getElementById('toastClinicoError'), { delay: 4500 }).show();
+        } else {
+          $('#toastClinicoSuccessMsg').text(mensaje);
+          new bootstrap.Toast(document.getElementById('toastClinicoSuccess'), { delay: 3500 }).show();
+        }
+      }
+
       function enviarFormularioMedico(idFormulario, url, idMensaje) {
         $(idFormulario).submit(function(e) {
           e.preventDefault();
@@ -208,7 +294,7 @@ block scripts
               setTimeout(() => {
                 $(idMensaje).html('');
                 window.location.reload();
-              }, 1500);
+              }, 1200);
             },
             error: function(xhr) {
               const err = xhr.responseJSON ? xhr.responseJSON.error : 'Ocurrió un error institucional.';
@@ -221,6 +307,42 @@ block scripts
       enviarFormularioMedico('#formDiagnostico', '/medico/diagnostico', '#msgDiagnostico');
       enviarFormularioMedico('#formTratamiento', '/medico/tratamiento', '#msgTratamiento');
 
+      // Lógica del modal para eliminar diagnóstico o tratamiento
+      let urlEliminarPendiente = null;
+      const modalEliminarEl = document.getElementById('modalConfirmarEliminar');
+      const modalEliminar = new bootstrap.Modal(modalEliminarEl);
+
+      $(document).on('click', '.btn-eliminar-registro', function() {
+        urlEliminarPendiente = $(this).attr('data-url');
+        const tipoTexto = $(this).attr('data-tipo') || 'este registro';
+        $('#textoTipoEliminar').text(tipoTexto);
+        modalEliminar.show();
+      });
+
+      $('#btnConfirmarEliminar').on('click', function() {
+        if (!urlEliminarPendiente) return;
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+
+        $.ajax({
+          url: urlEliminarPendiente,
+          method: 'DELETE',
+          success: function(res) {
+            modalEliminar.hide();
+            mostrarToastClinico(res.mensaje || 'Registro eliminado correctamente.');
+            setTimeout(() => {
+              window.location.reload();
+            }, 1000);
+          },
+          error: function(xhr) {
+            modalEliminar.hide();
+            $btn.prop('disabled', false);
+            const err = xhr.responseJSON ? xhr.responseJSON.error : 'No se pudo eliminar el registro.';
+            mostrarToastClinico(err, true);
+          }
+        });
+      });
+
       $('#formAlta').submit(function(e) {
         e.preventDefault();
         const data = $(this).serialize();
@@ -230,6 +352,7 @@ block scripts
           method: 'POST',
           data: data,
           success: function(res) {
+            sessionStorage.removeItem('medicoTabActiva');
             $('#msgAlta').html(`<div class="alert alert-success">${res.mensaje} Redirigiendo...</div>`);
             setTimeout(() => {
               window.location.href = '/medico';
