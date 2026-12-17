@@ -186,6 +186,17 @@ block content
                     | Buscar
                 small#msgBusquedaDni.form-text.d-block.mt-1
 
+                // Alerta con botón para ir a crear el paciente en el padrón si no existe
+                #alertaCrearPacienteNN.alert.alert-info.border.border-info-subtle.d-none.mt-2.py-2.px-3
+                  .d-flex.flex-wrap.align-items-center.justify-content-between.gap-2
+                    .small
+                      i.bi.bi-person-plus-fill.me-1
+                      strong ¿Querés registrarlo en el padrón?
+                      span.d-block.text-muted No figura en Pacientes. Podés crearlo ahora o completar los datos acá abajo.
+                    a#btnIrCrearPacienteNN.btn.btn-sm.btn-primary.fw-semibold(href="/pacientes?nuevo=1")
+                      i.bi.bi-person-plus.me-1
+                      | Crear Paciente
+
               .row.mb-3
                 .col-md-6
                   label.form-label.fw-bold Nombre Real
@@ -298,12 +309,16 @@ block scripts
         $('#formIdentificar').attr('action', '/pacientes/identificar/' + idPaciente);
         $('#formIdentificar')[0].reset();
         $('#msgBusquedaDni').text('').removeClass('text-success text-info text-danger');
+        $('#alertaCrearPacienteNN').addClass('d-none');
       });
 
       // Buscar paciente existente por DNI y autocompletar
       $('#btnBuscarDniNN').on('click', function() {
         const dni = $('#inputDniNN').val().trim();
         const $msg = $('#msgBusquedaDni');
+        const $alertaCrear = $('#alertaCrearPacienteNN');
+
+        $alertaCrear.addClass('d-none');
 
         if (!dni || dni.length < 6) {
           $msg.text('Ingrese un DNI válido de al menos 6 dígitos.').removeClass('text-success text-info').addClass('text-danger');
@@ -329,9 +344,9 @@ block scripts
                   .removeClass('text-info text-danger')
                   .addClass('text-success fw-bold');
             } else {
-              $msg.text('ℹ️ Paciente no registrado previamente. Complete los datos para darle de alta.')
-                  .removeClass('text-success text-danger')
-                  .addClass('text-info');
+              $msg.text('');
+              $('#btnIrCrearPacienteNN').attr('href', `/pacientes?nuevo=1&dni=${encodeURIComponent(dni)}`);
+              $alertaCrear.removeClass('d-none');
             }
           },
           error: function() {

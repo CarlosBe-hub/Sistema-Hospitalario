@@ -1,6 +1,8 @@
 extends ../layout
 
 block content
+  - const esAdmin = user && user.rol && user.rol.toLowerCase() === 'admin'
+
   // Notificaciones Toast
   .toast-container.position-fixed.top-0.end-0.p-3(style="z-index: 1080;")
     #toastClinicoSuccess.toast.align-items-center.text-white.bg-success.border-0.shadow(role="alert", aria-live="assertive", aria-atomic="true")
@@ -74,7 +76,7 @@ block content
         form#formDiagnostico.mb-4.p-3.bg-light.border.rounded
           input(type="hidden", name="id_internacion", value=internacion.id_internacion)
           input(type="hidden", name="id_paciente", value=internacion.id_paciente)
-          input(type="hidden", name="id_medico", value="1")
+          input(type="hidden", name="id_medico", value=(idMedicoActivo || 1))
           .mb-3
             label.form-label Descripción del Diagnóstico / Evolución Actual
             textarea.form-control(name="descripcion", rows="3", placeholder="Escriba el estado clínico actual del paciente...", required=true)
@@ -99,6 +101,7 @@ block content
               if internacion.Diagnosticos && internacion.Diagnosticos.length > 0
                 each diag in internacion.Diagnosticos
                   - var idDiag = diag.id_diagnostico || diag.id
+                  - var puedeEliminarDiag = esAdmin || (idMedicoActivo && Number(diag.id_medico) === Number(idMedicoActivo))
                   tr
                     td.text-nowrap #{new Date(diag.fecha).toLocaleString('es-AR')}
                     td #{diag.Medico ? diag.Medico.nombre + ' ' + diag.Medico.apellido : 'Dr. Regulador (1)'}
@@ -107,14 +110,19 @@ block content
                       span.badge.bg-info.text-dark #{diag.pruebas_solicitadas}
                     if internacion.estado === 'Activa'
                       td.text-end.text-nowrap
-                        button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
-                          type="button"
-                          data-url=`/medico/diagnostico/${idDiag}`
-                          data-tipo="la evaluación médica / diagnóstico"
-                          title="Eliminar diagnóstico cargado por error"
-                        )
-                          i.bi.bi-trash3-fill.me-1
-                          | Eliminar
+                        if puedeEliminarDiag
+                          button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
+                            type="button"
+                            data-url=`/medico/diagnostico/${idDiag}`
+                            data-tipo="la evaluación médica / diagnóstico"
+                            title="Eliminar diagnóstico cargado por error"
+                          )
+                            i.bi.bi-trash3-fill.me-1
+                            | Eliminar
+                        else
+                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede eliminarlo")
+                            i.bi.bi-lock-fill.me-1
+                            | Protegido
               else
                 tr
                   td.text-center(colspan=(internacion.estado === 'Activa' ? 5 : 4)) No se han registrado diagnósticos clínicos aún.
@@ -124,7 +132,7 @@ block content
         h5.mb-3 Prescribir Tratamiento / Medicación
         form#formTratamiento.mb-4.p-3.bg-light.border.rounded
           input(type="hidden", name="id_internacion", value=internacion.id_internacion)
-          input(type="hidden", name="id_medico", value="1")
+          input(type="hidden", name="id_medico", value=(idMedicoActivo || 1))
           .row.mb-3
             .col-md-6
               label.form-label Medicamentos y Dosis
@@ -158,6 +166,7 @@ block content
               if internacion.Tratamientos && internacion.Tratamientos.length > 0
                 each trat in internacion.Tratamientos
                   - var idTrat = trat.id_tratamiento || trat.id
+                  - var puedeEliminarTrat = esAdmin || (idMedicoActivo && Number(trat.id_medico) === Number(idMedicoActivo))
                   tr
                     td.text-nowrap #{new Date(trat.fecha_indicacion).toLocaleString('es-AR')}
                     td #{trat.Medico ? trat.Medico.nombre + ' ' + trat.Medico.apellido : 'Dr. Regulador (1)'}
@@ -166,14 +175,19 @@ block content
                     td #{trat.control_dolor || 'N/C'}
                     if internacion.estado === 'Activa'
                       td.text-end.text-nowrap
-                        button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
-                          type="button"
-                          data-url=`/medico/tratamiento/${idTrat}`
-                          data-tipo="el tratamiento / indicación médica"
-                          title="Eliminar tratamiento cargado por error"
-                        )
-                          i.bi.bi-trash3-fill.me-1
-                          | Eliminar
+                        if puedeEliminarTrat
+                          button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
+                            type="button"
+                            data-url=`/medico/tratamiento/${idTrat}`
+                            data-tipo="el tratamiento / indicación médica"
+                            title="Eliminar tratamiento cargado por error"
+                          )
+                            i.bi.bi-trash3-fill.me-1
+                            | Eliminar
+                        else
+                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede eliminarlo")
+                            i.bi.bi-lock-fill.me-1
+                            | Protegido
               else
                 tr
                   td.text-center(colspan=(internacion.estado === 'Activa' ? 6 : 5)) No se han indicado tratamientos médicos todavía.
@@ -210,12 +224,12 @@ block content
       // PROCEDER AL ALTA HOSPITALARIA
       .tab-pane.fade#alta(role="tabpanel")
         .alert.alert-warning
-          h5 ⚠️ Atención Médica de Salida
+          h5  Atención Médica de Salida
           p Asegúrese de que el paciente se encuentre clínicamente apto para el egreso institucional. Al confirmar el alta, la internación se dará por concluida y la cama se liberará automáticamente pasando al estado de higiene obligatoria.
 
         form#formAlta.p-3.border.rounded.bg-white
           input(type="hidden", name="id_internacion", value=internacion.id_internacion)
-          input(type="hidden", name="id_medico", value="1")
+          input(type="hidden", name="id_medico", value=(idMedicoActivo || 1))
           
           .mb-3
             label.form-label Instrucciones de Cuidado Posterior (En el Hogar)

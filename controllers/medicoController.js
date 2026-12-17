@@ -7,31 +7,36 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 
-// Helper interno para resolver el id_medico real desde la sesion activa
-const resolverIdMedico = async (req, res) => {
+// Helper estricto devuelve el id_medico asociado a la sesión actual 
+const resolverIdMedicoSesion = async (req, res) => {
   const userSession = res.locals.user || req.user;
-  if (userSession) {
-    const idUsuario = userSession.id_usuario || userSession.id;
-    let nombreUsuario = userSession.nombre || '';
+  if (!userSession) return null;
 
-    if (idUsuario) {
-      const usuarioDb = await Usuario.findByPk(idUsuario);
-      if (usuarioDb && usuarioDb.nombre) {
-        nombreUsuario = usuarioDb.nombre;
-      }
-    }
+  const idUsuario = userSession.id_usuario || userSession.id;
+  let nombreUsuario = userSession.nombre || '';
 
-    const nombreLimpio = nombreUsuario.replace(/^dr(a)?\.\s*/i, '').trim().toLowerCase();
-    if (nombreLimpio) {
-      const medicos = await Medico.findAll();
-      const medicoMatch = medicos.find(
-        (m) => `${m.nombre.trim()} ${m.apellido.trim()}`.toLowerCase() === nombreLimpio
-      );
-      if (medicoMatch) {
-        return medicoMatch.id_medico;
-      }
+  if (idUsuario) {
+    const usuarioDb = await Usuario.findByPk(idUsuario);
+    if (usuarioDb && usuarioDb.nombre) {
+      nombreUsuario = usuarioDb.nombre;
     }
   }
+
+  const nombreLimpio = nombreUsuario.replace(/^dr(a)?\.\s*/i, '').trim().toLowerCase();
+  if (!nombreLimpio) return null;
+
+  const medicos = await Medico.findAll();
+  const medicoMatch = medicos.find(
+    (m) => `${m.nombre.trim()} ${m.apellido.trim()}`.toLowerCase() === nombreLimpio
+  );
+
+  return medicoMatch ? medicoMatch.id_medico : null;
+};
+
+// Helper interno para altas clínicas 
+const resolverIdMedico = async (req, res) => {
+  const idSesion = await resolverIdMedicoSesion(req, res);
+  if (idSesion) return idSesion;
 
   if (req.body.id_medico) {
     return parseInt(req.body.id_medico, 10);
@@ -39,6 +44,21 @@ const resolverIdMedico = async (req, res) => {
 
   const medicoDefault = await Medico.findOne({ order: [['id_medico', 'ASC']] });
   return medicoDefault ? medicoDefault.id_medico : 1;
+};
+
+// Valida si el usuario actual puede eliminar un registro clínico médico
+const puedeEliminarRegistroMedico = async (req, res, idMedicoRegistro) => {
+  const userSession = res.locals.user || req.user;
+  if (userSession && userSession.rol && userSession.rol.toLowerCase() === 'admin') {
+    return true;
+  }
+
+  const idMedicoActivo = await resolverIdMedicoSesion(req, res);
+  if (!idMedicoActivo || !idMedicoRegistro) {
+    return false;
+  }
+
+  return Number(idMedicoRegistro) === Number(idMedicoActivo);
 };
 
 // Mostrar panel principal con pacientes internados
@@ -71,43 +91,46 @@ exports.detallePaciente = async (req, res) => {
   try {
     const { id_internacion } = req.params;
 
-    const internacion = await Internacion.findByPk(id_internacion, {
-      include: [
-        { 
-          model: Paciente, 
-          as: 'Paciente',
-          include: [
-            {
-              model: PacienteAlergia,
-              as: 'AlergiasPaciente',
-              include: [{ model: Alergia, as: 'Alergia' }]
-            }
-          ]
-        },
-        { model: SignosVitales, include: [{ model: Enfermero }] }, 
-        { model: HistorialMedico },
-        { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
-        { model: Diagnostico, include: [{ model: Medico }] },
-        { model: Tratamiento, include: [{ model: Medico }] },
-        { 
-          model: Cama, 
-          as: 'Cama',
-          include: [{ model: Habitacion, as: 'Habitacion' }]
-        }
-      ],
-      order: [
-        [SignosVitales, 'id_signos', 'DESC'],
-        [CuidadosEnfermeria, 'fecha', 'DESC'],
-        [Diagnostico, 'fecha', 'DESC'], 
-        [Tratamiento, 'fecha_indicacion', 'DESC']
-      ]
-    });
+    const [internacion, idMedicoActivo] = await Promise.all([
+      Internacion.findByPk(id_internacion, {
+        include: [
+          { 
+            model: Paciente, 
+            as: 'Paciente',
+            include: [
+              {
+                model: PacienteAlergia,
+                as: 'AlergiasPaciente',
+                include: [{ model: Alergia, as: 'Alergia' }]
+              }
+            ]
+          },
+          { model: SignosVitales, include: [{ model: Enfermero }] }, 
+          { model: HistorialMedico },
+          { model: CuidadosEnfermeria, include: [{ model: Enfermero }] },
+          { model: Diagnostico, include: [{ model: Medico }] },
+          { model: Tratamiento, include: [{ model: Medico }] },
+          { 
+            model: Cama, 
+            as: 'Cama',
+            include: [{ model: Habitacion, as: 'Habitacion' }]
+          }
+        ],
+        order: [
+          [SignosVitales, 'id_signos', 'DESC'],
+          [CuidadosEnfermeria, 'fecha', 'DESC'],
+          [Diagnostico, 'fecha', 'DESC'], 
+          [Tratamiento, 'fecha_indicacion', 'DESC']
+        ]
+      }),
+      resolverIdMedicoSesion(req, res)
+    ]);
 
     if (!internacion) {
       return res.status(404).json({ error: 'Internación no encontrada.' });
     }
 
-    res.render('medico/detalle_clinico', { internacion });
+    res.render('medico/detalle_clinico', { internacion, idMedicoActivo });
   } catch (error) {
     console.error('Error al obtener detalle del paciente:', error);
     res.status(500).json({ error: 'Error al cargar el detalle clínico' });
@@ -148,7 +171,7 @@ exports.guardarDiagnostico = async (req, res) => {
   }
 };
 
-// Eliminar Evaluación Médica / Diagnóstico cargado por error
+// Eliminar Evaluación Médica / Diagnóstico cargado por error (solo el autor o admin)
 exports.eliminarDiagnostico = async (req, res) => {
   try {
     const { id } = req.params;
@@ -161,6 +184,13 @@ exports.eliminarDiagnostico = async (req, res) => {
     const internacion = await Internacion.findByPk(diagnostico.id_internacion);
     if (!internacion || internacion.estado !== 'Activa') {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistroMedico(req, res, diagnostico.id_medico);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el médico/a que registró este diagnóstico puede eliminarlo.'
+      });
     }
 
     await diagnostico.destroy();
@@ -212,7 +242,7 @@ exports.guardarTratamiento = async (req, res) => {
   }
 };
 
-// Eliminar Tratamiento / Indicación Médica cargada por error
+// Eliminar Tratamiento / Indicación Médica cargada por error (solo el autor o admin)
 exports.eliminarTratamiento = async (req, res) => {
   try {
     const { id } = req.params;
@@ -227,12 +257,24 @@ exports.eliminarTratamiento = async (req, res) => {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
     }
 
+    const autorizado = await puedeEliminarRegistroMedico(req, res, tratamiento.id_medico);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el médico/a que indicó este tratamiento puede eliminarlo.'
+      });
+    }
+
     await tratamiento.destroy();
 
     return res.status(200).json({
       mensaje: 'Tratamiento eliminado correctamente.'
     });
   } catch (error) {
+    if (error.name === 'SequelizeForeignKeyConstraintError') {
+      return res.status(400).json({
+        error: 'No se puede eliminar este tratamiento porque enfermería ya registró administraciones sobre él.'
+      });
+    }
     console.error('Error al eliminar tratamiento:', error);
     return res.status(500).json({ error: 'Error interno al eliminar el tratamiento.' });
   }

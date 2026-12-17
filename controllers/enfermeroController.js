@@ -6,31 +6,36 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 
-// Helper interno para resolver el id_enfermero real desde la sesión activa
-const resolverIdEnfermero = async (req, res) => {
+// Helper estricto  devuelve el id_enfermero asociado a la sesión actual (
+const resolverIdEnfermeroSesion = async (req, res) => {
   const userSession = res.locals.user || req.user;
-  if (userSession) {
-    const idUsuario = userSession.id_usuario || userSession.id;
-    let nombreUsuario = userSession.nombre || '';
+  if (!userSession) return null;
 
-    if (idUsuario) {
-      const usuarioDb = await Usuario.findByPk(idUsuario);
-      if (usuarioDb && usuarioDb.nombre) {
-        nombreUsuario = usuarioDb.nombre;
-      }
-    }
+  const idUsuario = userSession.id_usuario || userSession.id;
+  let nombreUsuario = userSession.nombre || '';
 
-    const nombreLimpio = nombreUsuario.replace(/^enf\.\s*/i, '').trim().toLowerCase();
-    if (nombreLimpio) {
-      const enfermeros = await Enfermero.findAll();
-      const enfermeroMatch = enfermeros.find(
-        (e) => `${e.nombre.trim()} ${e.apellido.trim()}`.toLowerCase() === nombreLimpio
-      );
-      if (enfermeroMatch) {
-        return enfermeroMatch.id_enfermero;
-      }
+  if (idUsuario) {
+    const usuarioDb = await Usuario.findByPk(idUsuario);
+    if (usuarioDb && usuarioDb.nombre) {
+      nombreUsuario = usuarioDb.nombre;
     }
   }
+
+  const nombreLimpio = nombreUsuario.replace(/^enf\.\s*/i, '').trim().toLowerCase();
+  if (!nombreLimpio) return null;
+
+  const enfermeros = await Enfermero.findAll();
+  const enfermeroMatch = enfermeros.find(
+    (e) => `${e.nombre.trim()} ${e.apellido.trim()}`.toLowerCase() === nombreLimpio
+  );
+
+  return enfermeroMatch ? enfermeroMatch.id_enfermero : null;
+};
+
+// Helper para altas de registros 
+const resolverIdEnfermero = async (req, res) => {
+  const idSesion = await resolverIdEnfermeroSesion(req, res);
+  if (idSesion) return idSesion;
 
   if (req.body.id_enfermero) {
     return parseInt(req.body.id_enfermero, 10);
@@ -38,6 +43,21 @@ const resolverIdEnfermero = async (req, res) => {
 
   const enfermeroDefault = await Enfermero.findOne({ order: [['id_enfermero', 'ASC']] });
   return enfermeroDefault ? enfermeroDefault.id_enfermero : 1;
+};
+
+// Valida si el usuario actual puede eliminar un registro clínico de enfermería
+const puedeEliminarRegistro = async (req, res, idEnfermeroRegistro) => {
+  const userSession = res.locals.user || req.user;
+  if (userSession && userSession.rol && userSession.rol.toLowerCase() === 'admin') {
+    return true;
+  }
+
+  const idEnfermeroActivo = await resolverIdEnfermeroSesion(req, res);
+  if (!idEnfermeroActivo || !idEnfermeroRegistro) {
+    return false;
+  }
+
+  return Number(idEnfermeroRegistro) === Number(idEnfermeroActivo);
 };
 
 // Mostrar panel con pacientes internados
@@ -113,9 +133,10 @@ exports.detallePaciente = async (req, res) => {
       return res.status(404).json({ error: 'Internación no encontrada.' });
     }
 
-    const [catalogoAlergias, enfermeros] = await Promise.all([
+    const [catalogoAlergias, enfermeros, idEnfermeroActivo] = await Promise.all([
       Alergia.findAll({ order: [['nombre', 'ASC']] }),
-      Enfermero.findAll()
+      Enfermero.findAll(),
+      resolverIdEnfermeroSesion(req, res)
     ]);
 
     const mapaEnfermeros = {};
@@ -126,7 +147,8 @@ exports.detallePaciente = async (req, res) => {
     res.render('enfermeria/detalle_evaluacion', { 
       internacion,
       catalogoAlergias,
-      mapaEnfermeros
+      mapaEnfermeros,
+      idEnfermeroActivo
     });
   } catch (error) {
     console.error('Error al obtener detalle:', error);
@@ -176,7 +198,7 @@ exports.registrarAdministracionTratamiento = async (req, res) => {
   }
 };
 
-// Eliminar registro de administración cargado por error
+// Eliminar registro de administración cargado por error (solo el autor o admin)
 exports.eliminarAdministracionTratamiento = async (req, res) => {
   try {
     const { id } = req.params;
@@ -189,6 +211,13 @@ exports.eliminarAdministracionTratamiento = async (req, res) => {
     const internacion = await Internacion.findByPk(registro.id_internacion);
     if (!internacion || internacion.estado !== 'Activa') {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistro(req, res, registro.id_enfermero);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el enfermero/a que registró esta administración puede eliminarla.'
+      });
     }
 
     await registro.destroy();
@@ -307,7 +336,7 @@ exports.guardarHistorial = async (req, res) => {
   }
 };
 
-// Eliminar Historial Médico cargado por error
+// Eliminar Historial Médico cargado por error (solo el autor o admin)
 exports.eliminarHistorial = async (req, res) => {
   try {
     const { id } = req.params;
@@ -320,6 +349,13 @@ exports.eliminarHistorial = async (req, res) => {
     const internacion = await Internacion.findByPk(historial.id_internacion);
     if (!internacion || internacion.estado !== 'Activa') {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistro(req, res, historial.id_enfermero);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el enfermero/a que cargó esta valoración puede eliminarla.'
+      });
     }
 
     await historial.destroy();
@@ -393,7 +429,7 @@ exports.guardarSignosVitales = async (req, res) => {
   }
 };
 
-// Eliminar Signos Vitales cargados por error
+// Eliminar Signos Vitales cargados por error (solo el autor o admin)
 exports.eliminarSignosVitales = async (req, res) => {
   try {
     const { id } = req.params;
@@ -406,6 +442,13 @@ exports.eliminarSignosVitales = async (req, res) => {
     const internacion = await Internacion.findByPk(signos.id_internacion);
     if (!internacion || internacion.estado !== 'Activa') {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistro(req, res, signos.id_enfermero);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el enfermero/a que registró estos signos vitales puede eliminarlos.'
+      });
     }
 
     await signos.destroy();
@@ -458,7 +501,7 @@ exports.guardarPlanCuidados = async (req, res) => {
   }
 };
 
-// Eliminar Plan de Cuidados cargado por error
+// Eliminar Plan de Cuidados cargado por error (solo el autor o admin)
 exports.eliminarPlanCuidados = async (req, res) => {
   try {
     const { id } = req.params;
@@ -471,6 +514,13 @@ exports.eliminarPlanCuidados = async (req, res) => {
     const internacion = await Internacion.findByPk(cuidado.id_internacion);
     if (!internacion || internacion.estado !== 'Activa') {
       return res.status(400).json({ error: 'No se pueden eliminar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistro(req, res, cuidado.id_enfermero);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el enfermero/a que registró este cuidado puede eliminarlo.'
+      });
     }
 
     await cuidado.destroy();
