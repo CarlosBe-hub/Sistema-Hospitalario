@@ -20,6 +20,7 @@ const emergenciaRoutes = require('./routes/emergencia');
 const medicoRoutes = require('./routes/medico');         
 const enfermeriaRoutes = require('./routes/enfermeria');
 const habitacionesRoutes = require('./routes/habitaciones');
+const recepcionistaRoutes = require('./routes/recepcionista');
 
 // Configuración del motor de vistas
 app.set('view engine', 'pug');
@@ -44,14 +45,15 @@ app.get('/login', authController.mostrarLogin);
 app.post('/login', authController.procesarLogin);
 app.get('/logout', authController.logout);
 
-// Proteger rutas según la matriz de roles
+// Proteger rutas según los roles
 app.use('/pacientes', pacientesRoutes);
 app.use('/admision', checkRole(['admin', 'recepcion']), admisionRoutes);
 app.use('/internacion', checkRole(['admin', 'recepcion', 'enfermero']), internacionRoutes);
 app.use('/habitaciones', checkRole(['admin', 'recepcion', 'enfermero']), habitacionesRoutes);
 app.use('/emergencia', checkRole(['admin', 'recepcion']), emergenciaRoutes); 
 app.use('/medico', checkRole(['admin', 'medico']), medicoRoutes);         
-app.use('/enfermeria', checkRole(['admin', 'enfermero']), enfermeriaRoutes); 
+app.use('/enfermeria', checkRole(['admin', 'enfermero']), enfermeriaRoutes);
+app.use('/recepcionista', checkRole(['admin']), recepcionistaRoutes);
 
 // Rutas principales protegidas para cualquier usuario autenticado
 app.get('/', checkRole(['admin', 'medico', 'enfermero', 'recepcion']), (req, res) => {

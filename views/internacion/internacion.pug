@@ -143,8 +143,6 @@ block content
                 i.bi.bi-info-circle-fill.text-primary.me-2
                 | Solo pueden asignarse camas en estado 
                 strong Libre
-                |  o 
-                strong Higienizada
                 | . En habitaciones compartidas se validará automáticamente el sexo de los ocupantes.
 
             .card-footer.bg-light.p-4.border-top
@@ -189,7 +187,7 @@ block scripts
       fechaInput.value = hoyISO;
     }
 
-    // Mostrar toast rojo automáticamente si el servidor devolvió un error 
+    // Mostrar toast rojo automáticamente si el servidor devolvió un error
     if (errorServidor) {
       mostrarErrorAlerta(errorServidor);
     }
@@ -276,7 +274,7 @@ block scripts
       }
     });
 
-    // Autocompletar si viene dni= en la URL 
+    // Autocompletar si viene dni= en la URL
     const urlParams = new URLSearchParams(window.location.search);
     const dniQuery = urlParams.get('dni');
     if (dniQuery) {
@@ -314,8 +312,8 @@ block scripts
       const filteredCamas = camas.filter(c => c.id_habitacion == idHabitacion);
       filteredCamas.forEach(c => {
         const opt = new Option(`${c.numero} (${c.estado})`, c.id_cama);
-        const estado = c.estado.trim().toLowerCase();
-        if (!['libre', 'higienizada', 'disponible'].includes(estado)) {
+        const estado = (c.estado || '').trim().toLowerCase();
+        if (estado !== 'libre') {
           opt.disabled = true;
           opt.style.color = 'gray';
         } else {
@@ -392,8 +390,8 @@ block scripts
         errores++;
       } else {
         const camaSeleccionada = camas.find(c => c.id_cama == cama);
-        const estado = camaSeleccionada?.estado?.trim().toLowerCase();
-        if (!['libre', 'higienizada', 'disponible'].includes(estado)) {
+        const estado = (camaSeleccionada?.estado || '').trim().toLowerCase();
+        if (estado !== 'libre') {
           showError('cama', 'La cama seleccionada no está disponible.');
           errores++;
         }

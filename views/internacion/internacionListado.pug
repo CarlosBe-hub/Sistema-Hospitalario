@@ -72,10 +72,14 @@ block content
                 - var ala = (internacion.Cama && internacion.Cama.Habitacion && internacion.Cama.Habitacion.Ala) ? internacion.Cama.Habitacion.Ala.nombre : 'N/D';
                 - var habitacionNumero = (internacion.Cama && internacion.Cama.Habitacion) ? internacion.Cama.Habitacion.numero : 'N/D';
                 - var camaNumero = internacion.Cama ? internacion.Cama.numero : 'N/D';
+                - var esNN = internacion.Paciente && internacion.Paciente.dni && internacion.Paciente.dni.startsWith('NN-');
+                - var nombrePaciente = internacion.Paciente ? (esNN ? 'Emergencia NN (' + internacion.Paciente.dni + ')' : internacion.Paciente.nombre + ' ' + internacion.Paciente.apellido) : 'Paciente';
+                - var actividad = (actividadClinica && actividadClinica[internacion.id_internacion]) ? actividadClinica[internacion.id_internacion] : { total: 0, resumen: '' };
+                - var tieneActividad = actividad.total > 0;
 
                 tr
                   td.fw-semibold.text-dark
-                    if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
+                    if esNN
                       span.badge.bg-danger.px-2.py-1
                         i.bi.bi-exclamation-triangle-fill.me-1
                         | Emergencia NN
@@ -100,9 +104,6 @@ block content
                     if internacion.Cama && internacion.Cama.estado === 'Ocupada'
                       span.badge.bg-danger.bg-opacity-10.text-danger.border.border-danger-subtle.px-2.py-1
                         | 🛏️ Ocupada
-                    else if internacion.Cama && (internacion.Cama.estado === 'Higienizada' || internacion.Cama.estado === 'Disponible')
-                      span.badge.bg-warning.bg-opacity-10.text-dark.border.border-warning-subtle.px-2.py-1
-                        | 🛏️ Higienizada / Disponible
                     else if internacion.Cama && internacion.Cama.estado === 'para_limpieza'
                       span.badge.bg-info.bg-opacity-10.text-dark.border.border-info-subtle.px-2.py-1
                         | 🧽 Para Limpieza
@@ -123,7 +124,7 @@ block content
                   td.text-end.text-nowrap
                     if internacion.estado === 'Activa'
                       .d-inline-flex.align-items-center.gap-1
-                        if internacion.Paciente && internacion.Paciente.dni.startsWith('NN-')
+                        if esNN
                           button.btn.btn-sm.btn-info.text-dark.fw-semibold.btn-identificar(
                             type="button"
                             data-bs-toggle="modal"
@@ -143,13 +144,26 @@ block content
                           i.bi.bi-arrows-move.me-1
                           | Trasladar
 
-                        button.btn.btn-sm.btn-outline-danger(
-                          type="button"
-                          onclick=`anularInternacionDirecto(${internacion.id_internacion})`
-                          title="Anular internación y liberar cama automáticamente"
-                        )
-                          i.bi.bi-x-circle-fill.me-1
-                          | Anular
+                        if tieneActividad
+                          button.btn.btn-sm.btn-outline-secondary.opacity-75(
+                            type="button"
+                            data-resumen=actividad.resumen
+                            onclick="mostrarBloqueoAnulacion(this)"
+                            title=`No se puede anular: tiene ${actividad.resumen}`
+                          )
+                            i.bi.bi-lock-fill.me-1
+                            | Anular
+                        else
+                          button.btn.btn-sm.btn-outline-danger(
+                            type="button"
+                            data-id=internacion.id_internacion
+                            data-paciente=nombrePaciente
+                            data-ubicacion=`Hab. ${habitacionNumero} - Cama ${camaNumero}`
+                            onclick="abrirModalAnular(this)"
+                            title="Anular internación y liberar cama automáticamente"
+                          )
+                            i.bi.bi-x-circle-fill.me-1
+                            | Anular
                     else
                       span.text-muted -
 
@@ -268,6 +282,35 @@ block content
                   i.bi.bi-check-lg.me-1
                   | Confirmar Traslado
 
+    // Modal Confirmación para Anular Internación (solo cuando no tiene actividad clínica)
+    #modalConfirmarAnular.modal.fade(tabindex="-1" aria-labelledby="modalConfirmarAnularLabel" aria-hidden="true")
+      .modal-dialog.modal-md.modal-dialog-centered
+        .modal-content.border-0.shadow-lg
+          .modal-header.bg-danger.text-white
+            h5#modalConfirmarAnularLabel.modal-title.fw-bold
+              i.bi.bi-exclamation-triangle-fill.me-2
+              | Confirmar Anulación
+            button.btn-close.btn-close-white(type="button" data-bs-dismiss="modal" aria-label="Close")
+          .modal-body.p-4
+            input#anularInternacionId(type="hidden")
+            p.mb-2 ¿Estás seguro de que querés anular la internación de 
+              strong#textPacienteAnular ...
+              | ?
+            p.text-muted.small.mb-3 Ubicación actual: 
+              strong#textUbicacionAnular ...
+            .alert.alert-warning.border.border-warning-subtle.small.mb-0
+              i.bi.bi-info-circle-fill.me-1
+              | Esta acción marcará la internación como 
+              strong Anulada
+              | , cancelará la admisión activa asociada y dejará la cama en estado 
+              strong Libre
+              | .
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button" data-bs-dismiss="modal") Cancelar
+            button#btnConfirmarAnular.btn.btn-danger.fw-bold(type="button" onclick="ejecutarAnulacionConfirmada()")
+              i.bi.bi-x-circle-fill.me-1
+              | Sí, Anular Internación
+
 block scripts
   script.
     $(document).ready(function() {
@@ -372,8 +415,8 @@ block scripts
             let opciones = '<option value="" disabled selected>-- Seleccione Cama --</option>';
             if (res && res.length > 0) {
               res.forEach(cama => {
-                const est = cama.estado.toLowerCase();
-                if (['libre', 'disponible', 'higienizada'].includes(est)) {
+                const est = (cama.estado || '').trim().toLowerCase();
+                if (est === 'libre') {
                   opciones += `<option value="${cama.id_cama}">Cama ${cama.numero} (${cama.estado})</option>`;
                 } else {
                   opciones += `<option value="${cama.id_cama}" disabled>Cama ${cama.numero} (${cama.estado} ❌)</option>`;
@@ -391,15 +434,37 @@ block scripts
       });
     });
 
-    function anularInternacionDirecto(idInternacion) {
+    function mostrarBloqueoAnulacion(boton) {
+      const resumen = boton.getAttribute('data-resumen') || 'registros clínicos asociados';
+      mostrarToastError(`No se puede anular la internación porque ya tiene actividad clínica cargada (${resumen}). Corresponde cerrarla mediante Alta Médica o que el profesional elimine primero los registros erróneos.`);
+    }
+
+    function abrirModalAnular(boton) {
+      $('#anularInternacionId').val(boton.getAttribute('data-id'));
+      $('#textPacienteAnular').text(boton.getAttribute('data-paciente') || 'Paciente');
+      $('#textUbicacionAnular').text(boton.getAttribute('data-ubicacion') || 'N/D');
+      $('#btnConfirmarAnular').prop('disabled', false);
+
+      const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConfirmarAnular'));
+      modal.show();
+    }
+
+    function ejecutarAnulacionConfirmada() {
+      const idInternacion = $('#anularInternacionId').val();
+      const $btn = $('#btnConfirmarAnular');
+      $btn.prop('disabled', true);
+
       $.ajax({
         url: `/internacion/${idInternacion}/anular`,
         method: 'PUT',
         success: function(res) {
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConfirmarAnular')).hide();
           dispararToastSuccess(res.message || 'Internación anulada con éxito.');
           setTimeout(() => { location.reload(); }, 1500);
         },
         error: function(err) {
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConfirmarAnular')).hide();
+          $btn.prop('disabled', false);
           const msg = err.responseJSON?.error || 'No se pudo procesar la anulación de la internación.';
           mostrarToastError(msg);
         }
@@ -457,6 +522,6 @@ block scripts
     function mostrarToastError(mensaje) {
       $('#toastErrorTexto').text(mensaje);
       const errorElement = document.getElementById('toastError');
-      const bsToast = new bootstrap.Toast(errorElement, { delay: 4500 });
+      const bsToast = new bootstrap.Toast(errorElement, { delay: 6000 });
       bsToast.show();
     }

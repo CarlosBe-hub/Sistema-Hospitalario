@@ -23,6 +23,7 @@ const MotivoAdmision = require('./MotivoAdmisionModel');
 const ObraSocial = require('./ObraSocialModel');
 const Paciente = require('./PacienteModel');
 const PacienteAlergia = require('./PacienteAlergiaModel');
+const Recepcionista = require('./RecepcionistaModel');
 const SignosVitales = require('./SignosVitalesModel');
 const Tratamiento = require('./TratamientoModel');
 const Rol = require('./Rol');
@@ -160,6 +161,10 @@ Admision.belongsTo(Guardia, { foreignKey: 'id_turno', as: 'guardia' });
 Rol.hasMany(Usuario, { foreignKey: 'id_rol', as: 'usuarios' });
 Usuario.belongsTo(Rol, { foreignKey: 'id_rol', as: 'rol' });
 
+// RECEPCIONISTA - USUARIO
+Usuario.hasOne(Recepcionista, { foreignKey: 'id_usuario', as: 'recepcionista' });
+Recepcionista.belongsTo(Usuario, { foreignKey: 'id_usuario', as: 'usuario' });
+
 // ─────────────────────────────────────────────
 // EXPORTAR
 module.exports = {
@@ -189,5 +194,6 @@ module.exports = {
   SignosVitales,
   Tratamiento,
   Rol,
+  Recepcionista,
   Usuario 
 };

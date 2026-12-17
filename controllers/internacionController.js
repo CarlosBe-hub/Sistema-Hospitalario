@@ -6,7 +6,18 @@ const Ala = require("../models/AlaModel");
 const MotivoInternacion = require("../models/MotivoInternacionModel");
 const Admisiones = require("../models/AdmisionModel");
 const ObraSocial = require("../models/ObraSocialModel");
-const { PacienteAlergia, Alergia } = require("../models");
+const {
+  sequelize,
+  PacienteAlergia,
+  Alergia,
+  Diagnostico,
+  Tratamiento,
+  SignosVitales,
+  CuidadosEnfermeria,
+  AdministracionTratamiento,
+  AltaMedica,
+  HistorialMedico,
+} = require("../models");
 const { Op } = require("sequelize");
 
 const obtenerInternaciones = async () => {
@@ -38,6 +49,106 @@ const obtenerInternaciones = async () => {
     ],
     order: [["fecha_ingreso", "DESC"]],
   });
+};
+
+// Devuelve el detalle de actividad clínica cargada para una internación puntual
+const obtenerDetalleActividadClinica = async (id_internacion, transaction = undefined) => {
+  const opciones = { where: { id_internacion }, transaction };
+
+  const [
+    cantDiagnosticos,
+    cantTratamientos,
+    cantSignos,
+    cantCuidados,
+    cantAdminTrat,
+    cantAltas,
+    cantHistorial,
+  ] = await Promise.all([
+    Diagnostico.count(opciones),
+    Tratamiento.count(opciones),
+    SignosVitales.count(opciones),
+    CuidadosEnfermeria.count(opciones),
+    AdministracionTratamiento.count(opciones),
+    AltaMedica.count(opciones),
+    HistorialMedico.count(opciones),
+  ]);
+
+  const detalle = [];
+  if (cantDiagnosticos > 0) detalle.push(`${cantDiagnosticos} diagnóstico(s)`);
+  if (cantTratamientos > 0) detalle.push(`${cantTratamientos} tratamiento(s)`);
+  if (cantSignos > 0) detalle.push(`${cantSignos} control(es) de signos vitales`);
+  if (cantCuidados > 0) detalle.push(`${cantCuidados} registro(s) de cuidados`);
+  if (cantAdminTrat > 0) detalle.push(`${cantAdminTrat} administración(es) de tratamiento`);
+  if (cantAltas > 0) detalle.push("alta médica registrada");
+  if (cantHistorial > 0) detalle.push(`${cantHistorial} registro(s) en historial médico`);
+
+  return detalle;
+};
+
+// Arma un mapa { [id_internacion]: { total, detalle, resumen } } para el listado
+const obtenerResumenActividadPorInternacion = async (idsInternacion) => {
+  const mapa = {};
+  if (!idsInternacion || idsInternacion.length === 0) return mapa;
+
+  const sumarConteos = (filas) => {
+    const conteo = {};
+    for (const fila of filas) {
+      const id = fila.id_internacion;
+      conteo[id] = (conteo[id] || 0) + 1;
+    }
+    return conteo;
+  };
+
+  const filtro = {
+    where: { id_internacion: { [Op.in]: idsInternacion } },
+    attributes: ["id_internacion"],
+    raw: true,
+  };
+
+  const [
+    diagnosticos,
+    tratamientos,
+    signos,
+    cuidados,
+    adminTrat,
+    altas,
+    historial,
+  ] = await Promise.all([
+    Diagnostico.findAll(filtro),
+    Tratamiento.findAll(filtro),
+    SignosVitales.findAll(filtro),
+    CuidadosEnfermeria.findAll(filtro),
+    AdministracionTratamiento.findAll(filtro),
+    AltaMedica.findAll(filtro),
+    HistorialMedico.findAll(filtro),
+  ]);
+
+  const cDiag = sumarConteos(diagnosticos);
+  const cTrat = sumarConteos(tratamientos);
+  const cSignos = sumarConteos(signos);
+  const cCuidados = sumarConteos(cuidados);
+  const cAdmin = sumarConteos(adminTrat);
+  const cAltas = sumarConteos(altas);
+  const cHist = sumarConteos(historial);
+
+  for (const id of idsInternacion) {
+    const detalle = [];
+    if (cDiag[id]) detalle.push(`${cDiag[id]} diagnóstico(s)`);
+    if (cTrat[id]) detalle.push(`${cTrat[id]} tratamiento(s)`);
+    if (cSignos[id]) detalle.push(`${cSignos[id]} control(es) de signos vitales`);
+    if (cCuidados[id]) detalle.push(`${cCuidados[id]} registro(s) de cuidados`);
+    if (cAdmin[id]) detalle.push(`${cAdmin[id]} administración(es) de tratamiento`);
+    if (cAltas[id]) detalle.push("alta médica registrada");
+    if (cHist[id]) detalle.push(`${cHist[id]} registro(s) en historial médico`);
+
+    mapa[id] = {
+      total: detalle.length,
+      detalle,
+      resumen: detalle.join(", "),
+    };
+  }
+
+  return mapa;
 };
 
 module.exports = {
@@ -140,7 +251,7 @@ module.exports = {
 
       const paciente = await Paciente.findByPk(id_paciente);
 
-      // Verificar que el paciente tenga una admisión activa 
+      // Verificar que el paciente tenga una admisión activa
       const admisionActiva = await Admisiones.findOne({
         where: {
           id_paciente,
@@ -166,15 +277,14 @@ module.exports = {
         return await module.exports.renderFormularioConError(res, req.body, "No se puede internar un paciente de género diferente en esta habitación.");
       }
 
-      // Verificar que la cama esté disponible y pertenezca a la habitación
+      // Verificar que la cama pertenezca a la habitación y esté en estado Libre
       const cama = await Cama.findByPk(id_cama);
       if (!cama || cama.id_habitacion != id_habitacion) {
         return await module.exports.renderFormularioConError(res, req.body, "La cama seleccionada no pertenece a la habitación elegida.");
       }
 
-      // Pasamos el estado a minúsculas para evitar rechazos por mayusculas de carga
       const estadoCama = cama.estado ? cama.estado.trim().toLowerCase() : '';
-      if (!["libre", "higienizada", "disponible"].includes(estadoCama)) {
+      if (estadoCama !== "libre") {
         return await module.exports.renderFormularioConError(res, req.body, "La cama seleccionada no está disponible.");
       }
 
@@ -228,10 +338,17 @@ module.exports = {
         Habitacion.findAll({ order: [['numero', 'ASC']] }),
       ]);
 
-      res.render("internacion/internacionListado", { 
+      const idsActivas = internaciones
+        .filter((i) => i.estado === "Activa")
+        .map((i) => i.id_internacion);
+
+      const actividadClinica = await obtenerResumenActividadPorInternacion(idsActivas);
+
+      res.render("internacion/internacionListado", {
         internaciones,
         obrasSociales,
-        habitaciones 
+        habitaciones,
+        actividadClinica,
       });
     } catch (error) {
       console.error(error);
@@ -261,7 +378,6 @@ module.exports = {
   },
 
   async anularInternacion(req, res) {
-    const { sequelize } = require('../models');
     const t = await sequelize.transaction();
     try {
       const { id } = req.params;
@@ -277,6 +393,15 @@ module.exports = {
       if (internacion.estado !== 'Activa') {
         await t.rollback();
         return res.status(400).json({ error: 'Operación denegada: Solo se pueden anular internaciones que estén en estado Activa.' });
+      }
+
+      // Validar que no tenga evaluaciones ni registros clínicos cargados
+      const detalleActividad = await obtenerDetalleActividadClinica(id, t);
+      if (detalleActividad.length > 0) {
+        await t.rollback();
+        return res.status(409).json({
+          error: `No se puede anular la internación porque ya tiene actividad clínica cargada (${detalleActividad.join(', ')}). Corresponde cerrarla mediante Alta Médica o que el profesional elimine primero los registros erróneos.`
+        });
       }
 
       // Cambiar estado de la Internación a 'Anulada'
@@ -295,17 +420,16 @@ module.exports = {
         await admision.update({ estado: 'cancelado' }, { transaction: t });
       }
 
-      // Liberar la cama asociada poniéndola en 'Disponible'
+      // Liberar la cama asociada dejándola en 'Libre'
       if (internacion.id_cama) {
         const cama = await Cama.findByPk(internacion.id_cama, { transaction: t });
         if (cama) {
-          await cama.update({ estado: 'Disponible' }, { transaction: t });
+          await cama.update({ estado: 'Libre' }, { transaction: t });
         }
       }
 
-      // Si se cumplen las 3 condiciones se confirman los cambios 
       await t.commit();
-      return res.status(200).json({ message: 'La internación fue anulada y la cama ha sido liberada exitosamente.' });
+      return res.status(200).json({ message: 'La internación fue anulada y la cama quedó en estado Libre.' });
     } catch (error) {
       await t.rollback();
       console.error('Error al anular la internación:', error);
@@ -314,14 +438,13 @@ module.exports = {
   },
 
   async trasladarPaciente(req, res) {
-    const { sequelize } = require('../models');
     const t = await sequelize.transaction();
 
     try {
-      const { id } = req.params; // ID de la internacion actual
+      const { id } = req.params;
       const { id_nueva_habitacion, id_nueva_cama } = req.body;
 
-      // Buscamos la internación y al paciente que queremos cambiar de habitacion
+      // Buscamos la internación y al paciente que queremos cambiar de habitación
       const internacion = await Internacion.findByPk(id, {
         include: [{ model: Paciente, as: 'Paciente' }],
         transaction: t
@@ -337,7 +460,7 @@ module.exports = {
         return res.status(400).json({ error: 'El paciente ya se encuentra asignado a esa cama.' });
       }
 
-      // Validamos la Cama Destino y si pertenece a la Habitación elegida
+      // Validamos la cama destino y que pertenezca a la habitación elegida
       const nuevaCama = await Cama.findByPk(id_nueva_cama, { transaction: t });
       if (!nuevaCama || nuevaCama.id_habitacion != id_nueva_habitacion) {
         await t.rollback();
@@ -345,19 +468,18 @@ module.exports = {
       }
 
       const estadoNuevaCama = nuevaCama.estado ? nuevaCama.estado.trim().toLowerCase() : '';
-      if (!["libre", "higienizada", "disponible"].includes(estadoNuevaCama)) {
+      if (estadoNuevaCama !== "libre") {
         await t.rollback();
         return res.status(400).json({ error: 'La cama destino se encuentra ocupada o fuera de servicio.' });
       }
 
-      // Validación del genero 
+      // Validación de género
       const internadosNuevaHab = await Internacion.findAll({
         where: { id_habitacion: id_nueva_habitacion, estado: 'Activa' },
         include: [{ model: Paciente, as: 'Paciente', attributes: ['genero'] }],
         transaction: t
       });
 
-      // Si hay pacientes en la nueva habitacion, vemos si el genero de alguno choca con el nuestro
       const conflictoGenero = internadosNuevaHab.length > 0 && internadosNuevaHab.some(
         (i) => i.Paciente.genero !== internacion.Paciente.genero
       );
@@ -376,16 +498,16 @@ module.exports = {
         id_cama: id_nueva_cama
       }, { transaction: t });
 
+      // La cama anterior vuelve directo a 'Libre'
       if (id_cama_vieja) {
         const camaVieja = await Cama.findByPk(id_cama_vieja, { transaction: t });
         if (camaVieja) {
-          await camaVieja.update({ estado: 'higienizada' }, { transaction: t });
+          await camaVieja.update({ estado: 'Libre' }, { transaction: t });
         }
       }
 
       await t.commit();
       return res.status(200).json({ message: 'El traslado de habitación se completó de manera exitosa.' });
-
     } catch (error) {
       await t.rollback();
       console.error('Error al realizar el traslado de paciente:', error);
