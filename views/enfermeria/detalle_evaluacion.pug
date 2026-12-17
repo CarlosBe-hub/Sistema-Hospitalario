@@ -212,7 +212,7 @@ block content
                   - var idHist = h.id_historialmedico || h.id_historial || h.id
                   - var fechaHist = h.fecha ? new Date(h.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
                   - var nombreEnf = (mapaEnfermeros && mapaEnfermeros[h.id_enfermero]) ? 'Enf. ' + mapaEnfermeros[h.id_enfermero] : 'Enfermería'
-                  - var puedeEliminarHist = esAdmin || (idEnfermeroActivo && Number(h.id_enfermero) === Number(idEnfermeroActivo))
+                  - var puedeGestionarHist = esAdmin || (idEnfermeroActivo && Number(h.id_enfermero) === Number(idEnfermeroActivo))
                   tr
                     td.text-nowrap
                       i.bi.bi-calendar-event.text-muted.me-1
@@ -240,12 +240,32 @@ block content
                         | #{h.antecedentes_familiares || 'Ninguno'}
                     if internacion.estado === 'Activa'
                       td.text-end.text-nowrap
-                        if puedeEliminarHist
-                          button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(type="button", data-url=`/enfermeria/historial/${idHist}`, data-tipo="la valoración / historial de enfermería", data-tab="#historial", title="Eliminar valoración cargada por error")
-                            i.bi.bi-trash3-fill.me-1
-                            | Eliminar
+                        if puedeGestionarHist
+                          .d-inline-flex.align-items-center.gap-1
+                            button.btn.btn-sm.btn-outline-warning.text-dark.py-0.px-2.btn-editar-historial(
+                              type="button"
+                              data-id=idHist
+                              data-motivo=(h.motivo_internacion || '')
+                              data-sintomas=(h.sintomas_principales || '')
+                              data-enfermedades=(h.enfermedades_previas || '')
+                              data-medicamentos=(h.medicamentos_actuales || '')
+                              data-cirugias=(h.cirugias || '')
+                              data-familiares=(h.antecedentes_familiares || '')
+                              title="Editar valoración cargada por error"
+                            )
+                              i.bi.bi-pencil-fill.me-1
+                              | Editar
+                            button.btn.btn-sm.btn-outline-danger.py-0.px-2.btn-eliminar-enf(
+                              type="button"
+                              data-url=`/enfermeria/historial/${idHist}`
+                              data-tipo="la valoración / historial de enfermería"
+                              data-tab="#historial"
+                              title="Eliminar valoración cargada por error"
+                            )
+                              i.bi.bi-trash3-fill.me-1
+                              | Eliminar
                         else
-                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede eliminarlo")
+                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede editarlo o eliminarlo")
                             i.bi.bi-lock-fill.me-1
                             | Protegido
               else
@@ -529,6 +549,43 @@ block content
                     tr.fila-vacia
                       td.text-center.text-muted.py-3(colspan=(internacion.estado === 'Activa' ? 7 : 6)) Aún no se han registrado cuidados generales de enfermería.
 
+  // Modal para Editar Valoración / Historial de Enfermería
+  .modal.fade#modalEditarHistorial(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-lg.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        form#formEditarHistorial
+          .modal-header.bg-warning.text-dark
+            h5.modal-title.fw-bold
+              i.bi.bi-pencil-square.me-2
+              | Editar Valoración / Historial de Enfermería
+            button.btn-close(type="button", data-bs-dismiss="modal", aria-label="Close")
+          .modal-body.p-4
+            input(type="hidden", id="editHistId")
+            .row.g-3
+              .col-md-6
+                label.form-label.fw-semibold Motivo de Consulta / Relato del Paciente
+                input.form-control(type="text", id="editHistMotivo", name="motivo_internacion", required)
+              .col-md-6
+                label.form-label.fw-semibold Síntomas Principales
+                input.form-control(type="text", id="editHistSintomas", name="sintomas_principales", required)
+              .col-md-6
+                label.form-label.fw-semibold Enfermedades Previas
+                input.form-control(type="text", id="editHistEnfermedades", name="enfermedades_previas")
+              .col-md-6
+                label.form-label.fw-semibold Medicamentos Actuales
+                input.form-control(type="text", id="editHistMedicamentos", name="medicamentos_actuales")
+              .col-md-6
+                label.form-label.fw-semibold Cirugías Previas
+                input.form-control(type="text", id="editHistCirugias", name="cirugias")
+              .col-md-6
+                label.form-label.fw-semibold Antecedentes Familiares
+                input.form-control(type="text", id="editHistFamiliares", name="antecedentes_familiares")
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cancelar
+            button.btn.btn-warning.fw-bold#btnGuardarEditHist(type="submit")
+              i.bi.bi-check-lg.me-1
+              | Guardar Cambios
+
   // Modal para Registrar Administración de Medicación / Tarea
   .modal.fade#modalRegistrarAdministracion(tabindex="-1", aria-hidden="true")
     .modal-dialog.modal-dialog-centered
@@ -715,6 +772,56 @@ block scripts
           },
           error: function(xhr) {
             const err = xhr.responseJSON?.error || 'Error al guardar la valoración.';
+            mostrarErrorAlerta(err);
+          }
+        });
+      });
+
+      // Modal para editar valoración / historial de enfermería
+      const modalEditarHistEl = document.getElementById('modalEditarHistorial');
+      const modalEditarHist = new bootstrap.Modal(modalEditarHistEl);
+
+      $(document).on('click', '.btn-editar-historial', function() {
+        $('#editHistId').val($(this).attr('data-id') || '');
+        $('#editHistMotivo').val($(this).attr('data-motivo') || '');
+        $('#editHistSintomas').val($(this).attr('data-sintomas') || '');
+        $('#editHistEnfermedades').val($(this).attr('data-enfermedades') || '');
+        $('#editHistMedicamentos').val($(this).attr('data-medicamentos') || '');
+        $('#editHistCirugias').val($(this).attr('data-cirugias') || '');
+        $('#editHistFamiliares').val($(this).attr('data-familiares') || '');
+        $('#btnGuardarEditHist').prop('disabled', false);
+        modalEditarHist.show();
+      });
+
+      $('#formEditarHistorial').on('submit', function(e) {
+        e.preventDefault();
+        const id = $('#editHistId').val();
+        if (!id) return;
+
+        if (!$('#editHistMotivo').val().trim() || !$('#editHistSintomas').val().trim()) {
+          mostrarErrorAlerta('El motivo y los síntomas principales son obligatorios.');
+          return;
+        }
+
+        const $btn = $('#btnGuardarEditHist');
+        $btn.prop('disabled', true);
+
+        $.ajax({
+          url: `/enfermeria/historial/${id}`,
+          method: 'PUT',
+          data: $(this).serialize(),
+          success: function(res) {
+            modalEditarHist.hide();
+            dispararToast(res.mensaje || 'Valoración actualizada correctamente.');
+            sessionStorage.setItem('tabEvaluacionEnfermeria', '#historial');
+            setTimeout(() => { window.location.reload(); }, 900);
+          },
+          error: function(xhr) {
+            $btn.prop('disabled', false);
+            if (xhr.status !== 400) {
+              modalEditarHist.hide();
+            }
+            const err = xhr.responseJSON?.error || 'No se pudo editar la valoración.';
             mostrarErrorAlerta(err);
           }
         });

@@ -101,7 +101,7 @@ block content
               if internacion.Diagnosticos && internacion.Diagnosticos.length > 0
                 each diag in internacion.Diagnosticos
                   - var idDiag = diag.id_diagnostico || diag.id
-                  - var puedeEliminarDiag = esAdmin || (idMedicoActivo && Number(diag.id_medico) === Number(idMedicoActivo))
+                  - var puedeGestionarDiag = esAdmin || (idMedicoActivo && Number(diag.id_medico) === Number(idMedicoActivo))
                   tr
                     td.text-nowrap #{new Date(diag.fecha).toLocaleString('es-AR')}
                     td #{diag.Medico ? diag.Medico.nombre + ' ' + diag.Medico.apellido : 'Dr. Regulador (1)'}
@@ -110,17 +110,27 @@ block content
                       span.badge.bg-info.text-dark #{diag.pruebas_solicitadas}
                     if internacion.estado === 'Activa'
                       td.text-end.text-nowrap
-                        if puedeEliminarDiag
-                          button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
-                            type="button"
-                            data-url=`/medico/diagnostico/${idDiag}`
-                            data-tipo="la evaluación médica / diagnóstico"
-                            title="Eliminar diagnóstico cargado por error"
-                          )
-                            i.bi.bi-trash3-fill.me-1
-                            | Eliminar
+                        if puedeGestionarDiag
+                          .d-inline-flex.align-items-center.gap-1
+                            button.btn.btn-sm.btn-outline-warning.text-dark.btn-editar-diag(
+                              type="button"
+                              data-id=idDiag
+                              data-descripcion=(diag.descripcion || '')
+                              data-pruebas=(diag.pruebas_solicitadas || '')
+                              title="Editar evaluación médica / diagnóstico"
+                            )
+                              i.bi.bi-pencil-fill.me-1
+                              | Editar
+                            button.btn.btn-sm.btn-outline-danger.btn-eliminar-registro(
+                              type="button"
+                              data-url=`/medico/diagnostico/${idDiag}`
+                              data-tipo="la evaluación médica / diagnóstico"
+                              title="Eliminar diagnóstico cargado por error"
+                            )
+                              i.bi.bi-trash3-fill.me-1
+                              | Eliminar
                         else
-                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede eliminarlo")
+                          span.badge.bg-light.text-muted.border(title="Solo el profesional que cargó este registro puede editarlo o eliminarlo")
                             i.bi.bi-lock-fill.me-1
                             | Protegido
               else
@@ -246,6 +256,30 @@ block content
             | Confirmar y Procesar Alta Hospitalaria
           div#msgAlta.mt-2
 
+  // Modal para Editar Evaluación Médica / Diagnóstico
+  .modal.fade#modalEditarDiagnostico(tabindex="-1", aria-hidden="true")
+    .modal-dialog.modal-dialog-centered
+      .modal-content.border-0.shadow-lg
+        form#formEditarDiagnostico
+          .modal-header.bg-warning.text-dark
+            h5.modal-title.fw-bold
+              i.bi.bi-pencil-square.me-2
+              | Editar Evaluación Médica / Diagnóstico
+            button.btn-close(type="button", data-bs-dismiss="modal", aria-label="Close")
+          .modal-body.p-4
+            input(type="hidden", id="editDiagId")
+            .mb-3
+              label.form-label.fw-semibold Descripción del Diagnóstico / Evolución
+              textarea.form-control(id="editDiagDescripcion", name="descripcion", rows="4", required=true, placeholder="Escriba el estado clínico actual del paciente...")
+            .mb-0
+              label.form-label.fw-semibold Pruebas Diagnósticas Solicitadas (Opcional)
+              input.form-control(type="text", id="editDiagPruebas", name="pruebas_solicitadas", placeholder="Ej: Análisis de sangre, Radiografía de tórax...")
+          .modal-footer.bg-light
+            button.btn.btn-outline-secondary(type="button", data-bs-dismiss="modal") Cancelar
+            button.btn.btn-warning.fw-bold#btnGuardarEditDiag(type="submit")
+              i.bi.bi-check-lg.me-1
+              | Guardar Cambios
+
   // Modal de Confirmación para Eliminar Registro Clínico
   .modal.fade#modalConfirmarEliminar(tabindex="-1", aria-hidden="true")
     .modal-dialog.modal-dialog-centered
@@ -320,6 +354,58 @@ block scripts
 
       enviarFormularioMedico('#formDiagnostico', '/medico/diagnostico', '#msgDiagnostico');
       enviarFormularioMedico('#formTratamiento', '/medico/tratamiento', '#msgTratamiento');
+
+      // Lógica del modal para editar evaluación médica / diagnóstico
+      const modalEditarDiagEl = document.getElementById('modalEditarDiagnostico');
+      const modalEditarDiag = new bootstrap.Modal(modalEditarDiagEl);
+
+      $(document).on('click', '.btn-editar-diag', function() {
+        const id = $(this).attr('data-id');
+        const descripcion = $(this).attr('data-descripcion') || '';
+        const pruebas = $(this).attr('data-pruebas') || '';
+
+        $('#editDiagId').val(id);
+        $('#editDiagDescripcion').val(descripcion);
+        $('#editDiagPruebas').val(pruebas === 'Ninguna' ? '' : pruebas);
+        $('#btnGuardarEditDiag').prop('disabled', false);
+        modalEditarDiag.show();
+      });
+
+      $('#formEditarDiagnostico').on('submit', function(e) {
+        e.preventDefault();
+        const id = $('#editDiagId').val();
+        if (!id) return;
+
+        if (!$('#editDiagDescripcion').val().trim()) {
+          mostrarToastClinico('La descripción del diagnóstico no puede estar vacía.', true);
+          return;
+        }
+
+        const $btn = $('#btnGuardarEditDiag');
+        $btn.prop('disabled', true);
+
+        $.ajax({
+          url: `/medico/diagnostico/${id}`,
+          method: 'PUT',
+          data: $(this).serialize(),
+          success: function(res) {
+            modalEditarDiag.hide();
+            mostrarToastClinico(res.mensaje || 'Evaluación médica actualizada correctamente.');
+            sessionStorage.setItem('medicoTabActiva', '#diagnostico');
+            setTimeout(() => {
+              window.location.reload();
+            }, 1000);
+          },
+          error: function(xhr) {
+            $btn.prop('disabled', false);
+            if (xhr.status !== 400) {
+              modalEditarDiag.hide();
+            }
+            const err = xhr.responseJSON ? xhr.responseJSON.error : 'No se pudo editar la evaluación médica.';
+            mostrarToastClinico(err, true);
+          }
+        });
+      });
 
       // Lógica del modal para eliminar diagnóstico o tratamiento
       let urlEliminarPendiente = null;

@@ -21,6 +21,9 @@ router.post('/plan-cuidados', enfermeroController.guardarPlanCuidados);
 router.post('/alergia', enfermeroController.guardarAlergiaPaciente);
 router.post('/administracion-tratamiento', enfermeroController.registrarAdministracionTratamiento);
 
+// Rutas para editar evaluación cargada por error (AJAX)
+router.put('/historial/:id', enfermeroController.editarHistorial);
+
 // Rutas para eliminar registros cargados por error (AJAX)
 router.delete('/historial/:id', enfermeroController.eliminarHistorial);
 router.delete('/signos-vitales/:id', enfermeroController.eliminarSignosVitales);

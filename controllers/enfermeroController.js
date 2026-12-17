@@ -6,7 +6,7 @@ const {
 } = require('../models');
 const { Op } = require('sequelize');
 
-// Helper estricto  devuelve el id_enfermero asociado a la sesión actual (
+// Helper estricto devuelve el id_enfermero asociado a la sesión actual
 const resolverIdEnfermeroSesion = async (req, res) => {
   const userSession = res.locals.user || req.user;
   if (!userSession) return null;
@@ -45,7 +45,7 @@ const resolverIdEnfermero = async (req, res) => {
   return enfermeroDefault ? enfermeroDefault.id_enfermero : 1;
 };
 
-// Valida si el usuario actual puede eliminar un registro clínico de enfermería
+// Valida si el usuario actual puede editar o eliminar un registro clínico de enfermería
 const puedeEliminarRegistro = async (req, res, idEnfermeroRegistro) => {
   const userSession = res.locals.user || req.user;
   if (userSession && userSession.rol && userSession.rol.toLowerCase() === 'admin') {
@@ -333,6 +333,59 @@ exports.guardarHistorial = async (req, res) => {
   } catch (error) {
     console.error('Error al guardar historial:', error);
     res.status(500).json({ error: 'Error al registrar el historial médico' });
+  }
+};
+
+// Editar Historial Médico / Evaluación de Enfermería cargada por error (solo el autor o admin)
+exports.editarHistorial = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      motivo_internacion,
+      sintomas_principales,
+      enfermedades_previas,
+      medicamentos_actuales,
+      cirugias,
+      antecedentes_familiares
+    } = req.body;
+
+    if (!motivo_internacion || !motivo_internacion.trim() || !sintomas_principales || !sintomas_principales.trim()) {
+      return res.status(400).json({ error: 'El motivo y los síntomas principales son obligatorios.' });
+    }
+
+    const historial = await HistorialMedico.findByPk(id);
+    if (!historial) {
+      return res.status(404).json({ error: 'El registro de evaluación no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(historial.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden editar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistro(req, res, historial.id_enfermero);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el enfermero/a que cargó esta valoración puede editarla.'
+      });
+    }
+
+    await historial.update({
+      motivo_internacion: motivo_internacion.trim(),
+      sintomas_principales: sintomas_principales.trim(),
+      enfermedades_previas: enfermedades_previas ? enfermedades_previas.trim() : '',
+      medicamentos_actuales: medicamentos_actuales ? medicamentos_actuales.trim() : '',
+      cirugias: cirugias ? cirugias.trim() : '',
+      antecedentes_familiares: antecedentes_familiares ? antecedentes_familiares.trim() : ''
+    });
+
+    return res.status(200).json({
+      mensaje: 'Evaluación de enfermería actualizada correctamente.',
+      historial
+    });
+  } catch (error) {
+    console.error('Error al editar historial médico:', error);
+    return res.status(500).json({ error: 'Error interno al editar la evaluación.' });
   }
 };
 

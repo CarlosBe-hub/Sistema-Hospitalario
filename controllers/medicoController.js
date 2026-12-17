@@ -46,7 +46,7 @@ const resolverIdMedico = async (req, res) => {
   return medicoDefault ? medicoDefault.id_medico : 1;
 };
 
-// Valida si el usuario actual puede eliminar un registro clínico médico
+// Valida si el usuario actual puede editar o eliminar un registro clínico médico
 const puedeEliminarRegistroMedico = async (req, res, idMedicoRegistro) => {
   const userSession = res.locals.user || req.user;
   if (userSession && userSession.rol && userSession.rol.toLowerCase() === 'admin') {
@@ -168,6 +168,48 @@ exports.guardarDiagnostico = async (req, res) => {
   } catch (error) {
     console.error('Error al guardar diagnóstico:', error);
     res.status(500).json({ error: 'Error al registrar el diagnóstico' });
+  }
+};
+
+// Editar Evaluación Médica / Diagnóstico cargado por error (solo el autor o admin)
+exports.editarDiagnostico = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { descripcion, pruebas_solicitadas } = req.body;
+
+    if (!descripcion || !descripcion.trim()) {
+      return res.status(400).json({ error: 'La descripción del diagnóstico no puede estar vacía.' });
+    }
+
+    const diagnostico = await Diagnostico.findByPk(id);
+    if (!diagnostico) {
+      return res.status(404).json({ error: 'El diagnóstico no existe o ya fue eliminado.' });
+    }
+
+    const internacion = await Internacion.findByPk(diagnostico.id_internacion);
+    if (!internacion || internacion.estado !== 'Activa') {
+      return res.status(400).json({ error: 'No se pueden editar registros de una internación finalizada o inactiva.' });
+    }
+
+    const autorizado = await puedeEliminarRegistroMedico(req, res, diagnostico.id_medico);
+    if (!autorizado) {
+      return res.status(403).json({
+        error: 'Acceso denegado: solo el médico/a que registró este diagnóstico puede editarlo.'
+      });
+    }
+
+    await diagnostico.update({
+      descripcion: descripcion.trim(),
+      pruebas_solicitadas: pruebas_solicitadas && pruebas_solicitadas.trim() ? pruebas_solicitadas.trim() : 'Ninguna'
+    });
+
+    return res.status(200).json({
+      mensaje: 'Evaluación médica actualizada correctamente.',
+      diagnostico
+    });
+  } catch (error) {
+    console.error('Error al editar diagnóstico:', error);
+    return res.status(500).json({ error: 'Error interno al editar el diagnóstico.' });
   }
 };
 
